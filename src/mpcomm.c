@@ -88,8 +88,7 @@ void debugClient() {
 	}
 }
 
-static jsonObject *jsonAddProfile(jsonObject * jo, const char *key,
-								  const profile_t * profile) {
+static jsonObject *jsonAddProfile(jsonObject * jo, const char *key, const profile_t * profile) {
 	jsonObject *val = NULL;
 
 	val = jsonAddStr(NULL, "name", profile->name);
@@ -116,8 +115,7 @@ static jsonObject *jsonAddProfiles(jsonObject * jo, const char *key,
  * helperfunction to add a title to the given jsonObject
  * if pl is NULL an empty title will be created
  */
-static jsonObject *jsonAddTitle(jsonObject * jo, const char *key,
-								const mpplaylist_t * pl) {
+static jsonObject *jsonAddTitle(jsonObject * jo, const char *key, const mpplaylist_t * pl) {
 	jsonObject *val = NULL;
 	mptitle_t *title = NULL;
 
@@ -127,8 +125,7 @@ static jsonObject *jsonAddTitle(jsonObject * jo, const char *key,
 
 	/* show activity if the playlist is empty, or the player is busy and
 	 * the current title is to be added */
-	if ((title == NULL) ||
-		(playerIsBusy() && ((pl == getConfig()->current) || (pl == NULL)))) {
+	if ((title == NULL) || (playerIsBusy() && ((pl == getConfig()->current) || (pl == NULL)))) {
 		val = jsonAddInt(NULL, "key", 0);
 		jsonAddStr(val, "artist", "Mixplay");
 		jsonAddStr(val, "album", "");
@@ -160,8 +157,7 @@ static jsonObject *jsonAddTitle(jsonObject * jo, const char *key,
  * there may be a race condition when switching titles. It should be okay but
  * this needs to be checked over the time
  */
-static jsonObject *jsonAddTitles(jsonObject * jo, const char *key,
-								 mpplaylist_t * pl, int32_t dir) {
+static jsonObject *jsonAddTitles(jsonObject * jo, const char *key, mpplaylist_t * pl, int32_t dir) {
 	jsonObject *jsonTitle = NULL;
 
 	jo = jsonInitArr(jo, key);
@@ -196,8 +192,7 @@ static jsonObject *jsonAddSres(jsonObject * jo, const char *key,
 	return jo;
 }
 
-static jsonObject *jsonAddList(jsonObject * jo, const char *key,
-							   marklist_t * list) {
+static jsonObject *jsonAddList(jsonObject * jo, const char *key, marklist_t * list) {
 	jo = jsonInitArr(jo, key);
 	size_t len = strlen(getConfig()->musicdir) + 2;
 
@@ -275,8 +270,7 @@ char *serializeStatus(int32_t clientid, int32_t type) {
 		jsonAddInt(jo, "skipdnp", data->skipdnp);
 		jsonAddInt(jo, "sleepto", data->sleepto);
 		jsonAddInt(jo, "debug", getDebug());
-		jsonAddStr(jo, "bookmarklet",
-				   data->bookmarklet ? data->bookmarklet : "");
+		jsonAddStr(jo, "bookmarklet", data->bookmarklet ? data->bookmarklet : "");
 		jsonAddInt(jo, "tnum", data->tnum);
 		jsonAddBool(jo, "upload", data->canUpload);
 	}

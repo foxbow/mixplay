@@ -59,8 +59,7 @@ void fail(const int32_t error, const char *msg, ...) {
 	if (error > 0) {
 		fprintf(stdout, "ERROR: %i - %s\n", abs(error), strerror(abs(error)));
 		if (getConfig()->isDaemon) {
-			syslog(LOG_ERR, "ERROR: %i - %s\n", abs(error),
-				   strerror(abs(error)));
+			syslog(LOG_ERR, "ERROR: %i - %s\n", abs(error), strerror(abs(error)));
 		}
 	}
 	dumpState();
@@ -97,8 +96,7 @@ static void _volumeUpdateHook() {
 static void _debugHidUpdateHook() {
 	char *title = NULL;
 
-	if ((getConfig()->current != NULL) &&
-		(getConfig()->current->title != NULL)) {
+	if ((getConfig()->current != NULL) && (getConfig()->current->title != NULL)) {
 		title = getConfig()->current->title->display;
 	}
 
@@ -162,8 +160,7 @@ int32_t main(int32_t argc, char **argv) {
 			fprintf(stderr, "Mixplayd (PID: %i) is already running!\n", rv);
 			return -1;
 		}
-		fprintf(stderr,
-				"Found stale pidfile, you may want to check for a core!\n");
+		fprintf(stderr, "Found stale pidfile, you may want to check for a core!\n");
 		unlink(PIDPATH);
 	}
 
@@ -187,8 +184,7 @@ int32_t main(int32_t argc, char **argv) {
 	/* if no default directory is set, use the one given */
 	if ((rv == 3) && (control->musicdir == NULL)) {
 		incDebug();
-		addMessage(0,
-				   "Setting default configuration values and initializing...");
+		addMessage(0, "Setting default configuration values and initializing...");
 		setProfile(NULL);
 		if (control->root == NULL) {
 			addAlert(0, "No music found at<br>%s", control->musicdir);
@@ -267,8 +263,7 @@ int32_t main(int32_t argc, char **argv) {
 				}
 			}
 			else {
-				addMessage(1, "pthread_join on %d failed!",
-						   (unsigned) control->rtid);
+				addMessage(1, "pthread_join on %d failed!", (unsigned) control->rtid);
 				/* if this happens then something is really broken and I'd rather
 				 * have a core to debug than a stateless application */
 				abort();

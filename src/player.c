@@ -89,8 +89,7 @@ void setStream(char const *const stream, char const *const name) {
 	}
 
 	/* no strdup() as this will be recycled on each setStream() call */
-	control->streamURL =
-		(char *) frealloc(control->streamURL, strlen(stream) + 1);
+	control->streamURL = (char *) frealloc(control->streamURL, strlen(stream) + 1);
 	strcpy(control->streamURL, stream);
 	addMessage(MPV + 1, "Play Stream %s (%s)", name, stream);
 }
@@ -103,8 +102,7 @@ static uint32_t oactive = 1;
  *         1 - inactive player
  */
 int32_t toPlayer(int32_t player, const char *msg) {
-	return dowrite(p_command[player ? (fdset ? 0 : 1) : fdset][1], msg,
-				   strlen(msg));
+	return dowrite(p_command[player ? (fdset ? 0 : 1) : fdset][1], msg, strlen(msg));
 }
 
 /**
@@ -163,8 +161,7 @@ void *setProfile(void *arg) {
 
 	blockSigint();
 	activity(0, "Setting profile");
-	addMessage(MPV + 2, "New Thread: setProfile(%" PRId32 ")",
-			   control->active);
+	addMessage(MPV + 2, "New Thread: setProfile(%" PRId32 ")", control->active);
 
 	if (control->active == 0) {
 		control->active = oactive;
@@ -267,8 +264,7 @@ void *killPlayers(int32_t restart) {
 		if (control->status == mpc_start) {
 			/* Most likely an URL could not be loaded */
 			if (oactive != control->active) {
-				addMessage(MPV + 1, "Reverting to %s",
-						   getProfileName(oactive));
+				addMessage(MPV + 1, "Reverting to %s", getProfileName(oactive));
 				control->active = oactive;
 			}
 			else {
@@ -390,8 +386,7 @@ void *reader( __attribute__ ((unused))
 		addMessage(MPV + 2, "Starting player %i", i + 1);
 
 		/* create communication pipes */
-		if ((pipe(p_status[i]) != 0) ||
-			(pipe(p_command[i]) != 0) || (pipe(p_error[i]) != 0)) {
+		if ((pipe(p_status[i]) != 0) || (pipe(p_command[i]) != 0) || (pipe(p_error[i]) != 0)) {
 			fail(errno, "Could not create pipes!");
 		}
 		p_pid[i] = fork();
@@ -495,8 +490,7 @@ void *reader( __attribute__ ((unused))
 
 						switch (line[1]) {
 						case 'R':	/* startup */
-							addMessage(MPV + 1,
-									   "MPG123 background instance is up");
+							addMessage(MPV + 1, "MPG123 background instance is up");
 							break;
 						case 'E':
 							if (control->current == NULL) {
@@ -515,8 +509,7 @@ void *reader( __attribute__ ((unused))
 						case 'F':
 							if (outvol > 0) {
 								outvol--;
-								snprintf(line, MAXPATHLEN, "volume %i\n",
-										 outvol);
+								snprintf(line, MAXPATHLEN, "volume %i\n", outvol);
 								toPlayer(1, line);
 							}
 							break;
@@ -579,8 +572,7 @@ void *reader( __attribute__ ((unused))
 							fail(F_FAIL, "Stream started on it's own!");
 						}
 
-						strip(control->current->prev->title->title,
-							  line + 13, NAMELEN - 1);
+						strip(control->current->prev->title->title, line + 13, NAMELEN - 1);
 						notifyChange(MPCOMM_TITLES);
 					}
 
@@ -611,9 +603,7 @@ void *reader( __attribute__ ((unused))
 							 * initialized by the stream, the title may be duplicated
 							 * so check that too if necessary */
 							if ((control->current->next != NULL)
-								&& patMatch(apos,
-											control->current->next->title->
-											display)) {
+								&& patMatch(apos, control->current->next->title->display)) {
 								/* the current title is just a placeholder, 
 								 * remove it and get back to the original title */
 								control->current = remFromPL(control->current);
@@ -621,9 +611,7 @@ void *reader( __attribute__ ((unused))
 							/* only do this if the title actually changed
 							 * some streams mix up title descriptions in weird ways, so we 
 							 * just check for similar enough to pass a fuzzy search */
-							else if (!patMatch
-									 (apos,
-									  control->current->title->display)) {
+							else if (!patMatch(apos, control->current->title->display)) {
 								/* The album field contains the stream name. If it is not set
 								 * then this is the first title, and the current dummy will 
 								 * just be overwriten. If the current title is some channel 
@@ -638,13 +626,11 @@ void *reader( __attribute__ ((unused))
 									(!patMatch
 									 (control->current->title->artist,
 									  control->current->title->album) == 0)) {
-									strip(control->current->title->display,
-										  apos, MAXPATHLEN - 1);
+									strip(control->current->title->display, apos, MAXPATHLEN - 1);
 								}
 								else {
 									/* create a new title */
-									control->current =
-										addPLDummy(control->current, apos);
+									control->current = addPLDummy(control->current, apos);
 								}
 
 								/* if possible cut up title and artist
@@ -654,17 +640,14 @@ void *reader( __attribute__ ((unused))
 								tpos = strstr(apos, " - ");
 								if (tpos != NULL) {
 									*tpos = 0;
-									strip(control->current->title->artist,
-										  apos, NAMELEN - 1);
-									strip(control->current->title->title,
-										  tpos + 3, NAMELEN - 1);
+									strip(control->current->title->artist, apos, NAMELEN - 1);
+									strip(control->current->title->title, tpos + 3, NAMELEN - 1);
 								}
 
 								/* can't find a title, so everything goes into the title
 								 * line (this is centered and large on the display) */
 								else {
-									strip(control->current->title->title, apos,
-										  NAMELEN - 1);
+									strip(control->current->title->title, apos, NAMELEN - 1);
 								}
 
 								plCheck(false);
@@ -754,8 +737,7 @@ void *reader( __attribute__ ((unused))
 						/* we could just be switching from playlist to database */
 						if (control->current == NULL) {
 							if (!(control->mpmode & PM_SWITCH)) {
-								addMessage(MPV + 1,
-										   "No current title and not switching!");
+								addMessage(MPV + 1, "No current title and not switching!");
 							}
 							break;
 						}
@@ -814,8 +796,7 @@ void *reader( __attribute__ ((unused))
 							addMessage(MPV + 1, "Stream stopped");
 							/* stream stopped without user interaction */
 							if (control->status == mpc_play) {
-								addMessage(MPV + 1,
-										   "Trying to restart stream");
+								addMessage(MPV + 1, "Trying to restart stream");
 								control->status = mpc_start;
 								sendplay();
 							}
@@ -824,12 +805,10 @@ void *reader( __attribute__ ((unused))
 							}
 						}
 						/* we're playing a playlist */
-						else if ((control->current != NULL) &&
-								 !(control->mpmode & PM_SWITCH)) {
+						else if ((control->current != NULL) && !(control->mpmode & PM_SWITCH)) {
 							addMessage(MPV + 2, "Title change");
 							if (p_order == 1) {
-								if (playCount
-									(control->current->title, p_skipped)
+								if (playCount(control->current->title, p_skipped)
 									== 1) {
 									p_order = 0;
 								}
@@ -877,8 +856,7 @@ void *reader( __attribute__ ((unused))
 						if (control->mpmode & PM_SWITCH) {
 							addMessage(MPV + 1,
 									   "Playing profile #%" PRIu32 ": %s",
-									   control->active,
-									   getProfileName(control->active));
+									   control->active, getProfileName(control->active));
 							control->mpmode &= ~PM_SWITCH;
 							if (control->active != 0) {
 								writeConfig(NULL);
@@ -890,8 +868,7 @@ void *reader( __attribute__ ((unused))
 						break;
 
 					default:
-						addMessage(0, "Unknown status %i on FG player!\n%s",
-								   cmd, line);
+						addMessage(0, "Unknown status %i on FG player!\n%s", cmd, line);
 						break;
 					}
 					break;
@@ -907,8 +884,7 @@ void *reader( __attribute__ ((unused))
 									   "FG: %s <- %s\n Name: %s\n URL: %s",
 									   getProfileName(control->active),
 									   getProfileName(oactive),
-									   control->current->title->display,
-									   control->streamURL);
+									   control->current->title->display, control->streamURL);
 						}
 						else {
 							/*  *INDENT-OFF*  */

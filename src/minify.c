@@ -183,8 +183,7 @@ int32_t main(int32_t argc, char **argv) {
 					if (next != '=') {
 						assign++;
 						if (assign > 9) {
-							fprintf(stderr,
-									"ERROR: more than 10 assignment levels!\n");
+							fprintf(stderr, "ERROR: more than 10 assignment levels!\n");
 							return 1;
 						}
 						blevel[assign] = 0;

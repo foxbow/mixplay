@@ -48,16 +48,14 @@ char *jsonGetError(jsonObject * jo);
 jsonType jsonPeek(jsonObject * jo, const char *key);
 int32_t jsonGetInt(jsonObject * jo, const char *key);
 char *jsonGetStr(jsonObject * jo, const char *key);
-int32_t jsonStrcpy(char *target, jsonObject * jo, const char *key,
-				   int32_t len);
+int32_t jsonStrcpy(char *target, jsonObject * jo, const char *key, int32_t len);
 char **jsonGetStrs(jsonObject * jo, const char *key, int32_t * num);
 bool jsonGetBool(jsonObject * jo, const char *key);
 jsonObject *jsonGetObj(jsonObject * jo, const char *key);
 int32_t jsonGetLength(jsonObject * jo, char *key);
 
 jsonObject *jsonAddStr(jsonObject * jo, const char *key, const char *val);
-jsonObject *jsonAddStrs(jsonObject * jo, const char *key, char **vals,
-						const int32_t num);
+jsonObject *jsonAddStrs(jsonObject * jo, const char *key, char **vals, const int32_t num);
 jsonObject *jsonAddInt(jsonObject * jo, const char *key, const int32_t val);
 jsonObject *jsonAddObj(jsonObject * jo, const char *key, jsonObject * val);
 jsonObject *jsonAddBool(jsonObject * jo, const char *key, const bool val);

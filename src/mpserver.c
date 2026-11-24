@@ -191,8 +191,7 @@ static void triggerClient(int32_t client) {
 		if (run == client) {
 			if (_heartbeat[run] == 0) {
 				/* client remembered it's ID while server considered it dead */
-				addMessage(MPV + 0, "Client %" PRId32 " got resurrected!",
-						   run + 1);
+				addMessage(MPV + 0, "Client %" PRId32 " got resurrected!", run + 1);
 				_numclients++;
 			}
 			/* all other clients have done at least two updates + 10 to drown out
@@ -403,8 +402,7 @@ static bool fetchRequest(chandle_t * handle) {
 			if (deathcount++ > 7) {
 				/* timeout, no one was calling for two seconds 
 				 * commonly happens when a mobile client closes */
-				addMessage(MPV + 0, "Reaping unused clienthandler for %i",
-						   handle->clientid);
+				addMessage(MPV + 0, "Reaping unused clienthandler for %i", handle->clientid);
 				handle->running = CL_STP;
 				return false;
 			}
@@ -426,8 +424,7 @@ static bool fetchRequest(chandle_t * handle) {
 					retval = 0;
 				}
 				else {
-					addMessage(MPV + 1, "Read error on socket!\n%s",
-							   strerror(errno));
+					addMessage(MPV + 1, "Read error on socket!\n%s", strerror(errno));
 					/* The socket got broken so the client should terminate too */
 					handle->running = CL_STP;
 					return false;
@@ -437,8 +434,7 @@ static bool fetchRequest(chandle_t * handle) {
 				/* read buffer is full, expand and go on */
 				handle->commlen = handle->commsize;
 				handle->commsize += MP_BLKSIZE;
-				handle->commdata =
-					(char *) frealloc(handle->commdata, handle->commsize);
+				handle->commdata = (char *) frealloc(handle->commdata, handle->commsize);
 				memset(handle->commdata + handle->commlen, 0, MP_BLKSIZE);
 			}
 			else {
@@ -463,8 +459,7 @@ static bool fetchRequest(chandle_t * handle) {
 			/* This is not really correct but unless I find out which reply
 			 * chrome expects after successfully uploading form data we just
 			 * kill off the connection.. */
-			addMessage(MPV + 0, "Client %i disconnected prematurely",
-					   handle->clientid);
+			addMessage(MPV + 0, "Client %i disconnected prematurely", handle->clientid);
 			handle->running = CL_STP;
 		}
 		return false;
@@ -658,8 +653,7 @@ static void parseRequest(chandle_t * handle) {
 		}
 		else if ((strstr(pos, "/rc ") == pos) ||
 				 (strstr(pos, "/mprc ") == pos) ||
-				 (strstr(pos, "/rc.html ") == pos) ||
-				 (strstr(pos, "/mprc.html ") == pos)) {
+				 (strstr(pos, "/rc.html ") == pos) || (strstr(pos, "/mprc.html ") == pos)) {
 			pthread_mutex_lock(&_sendlock);
 			handle->filedef = f_mprc;
 		}
@@ -671,8 +665,7 @@ static void parseRequest(chandle_t * handle) {
 			pthread_mutex_lock(&_sendlock);
 			handle->filedef = f_mpjs;
 		}
-		else if ((strstr(pos, "/mixplay.svg ") == pos) ||
-				 (strstr(pos, "/favicon.ico ") == pos)) {
+		else if ((strstr(pos, "/mixplay.svg ") == pos) || (strstr(pos, "/favicon.ico ") == pos)) {
 			pthread_mutex_lock(&_sendlock);
 			handle->filedef = f_mpico;
 		}
@@ -680,8 +673,7 @@ static void parseRequest(chandle_t * handle) {
 			pthread_mutex_lock(&_sendlock);
 			handle->filedef = f_mppng;
 		}
-		else if ((strstr(pos, "/mpplayer.html ") == pos) ||
-				 (strstr(pos, "/mpplayer ") == pos)) {
+		else if ((strstr(pos, "/mpplayer.html ") == pos) || (strstr(pos, "/mpplayer ") == pos)) {
 			pthread_mutex_lock(&_sendlock);
 			handle->filedef = f_mppl;
 		}
@@ -734,8 +726,7 @@ static void parseRequest(chandle_t * handle) {
 				}
 				/* force terminate string */
 				handle->boundary[63] = '\0';
-				addMessage(MPV + 0, "Init upload: %zu - %s", handle->filesz,
-						   handle->boundary);
+				addMessage(MPV + 0, "Init upload: %zu - %s", handle->filesz, handle->boundary);
 			}
 			else {
 				addMessage(MPV + 0, "No boundary found!");
@@ -797,9 +788,7 @@ static void parseRequest(chandle_t * handle) {
 			/* remove offset to actual file and final boundary marker 
 			 * so that filesz is the size of the actual file, not the length
 			 * of the file + metadata */
-			handle->filesz -=
-				(size_t) (pos - handle->commdata) + strlen(handle->boundary) +
-				8;
+			handle->filesz -= (size_t) (pos - handle->commdata) + strlen(handle->boundary) + 8;
 		}
 
 		if (snprintf
@@ -811,13 +800,11 @@ static void parseRequest(chandle_t * handle) {
 			prepareReply(handle, rep_bad_request, true);
 		}
 		if (access(handle->fpath, F_OK) == 0) {
-			addAlert(handle->clientid, "%s<br> was already uploaded",
-					 handle->fname);
+			addAlert(handle->clientid, "%s<br> was already uploaded", handle->fname);
 			prepareReply(handle, rep_bad_request, false);	/* add error */
 		}
 		else if (mp3FileExists(handle->fname)) {
-			addAlert(handle->clientid, "%s<br>is already in the collection!",
-					 handle->fname);
+			addAlert(handle->clientid, "%s<br>is already in the collection!", handle->fname);
 			/* allow upload for debugging */
 			if (getDebug() == 0) {
 				prepareReply(handle, rep_bad_request, false);	/* add error */
@@ -849,9 +836,7 @@ static void parseRequest(chandle_t * handle) {
 				   pos - handle->commdata, handle->commlen);
 
 		/* can we find the end of the block? 8 = \r\n--(boundary)-- */
-		tline =
-			handle->commdata + (handle->commlen -
-								(strlen(handle->boundary) + 8));
+		tline = handle->commdata + (handle->commlen - (strlen(handle->boundary) + 8));
 		if (strstr(tline, handle->boundary) == NULL) {
 			/* end of block is end of data */
 			tline = handle->commdata + handle->commlen;
@@ -866,9 +851,7 @@ static void parseRequest(chandle_t * handle) {
 
 			do {
 				/* the write should always succeed but better safe than sorry */
-				sent +=
-					write(handle->filefd, (unsigned char *) (pos + sent),
-						  len - sent);
+				sent += write(handle->filefd, (unsigned char *) (pos + sent), len - sent);
 				if (sent == -1) {
 					addAlert(handle->clientid, "Write error on %i<br>%s",
 							 handle->filefd, strerror(errno));
@@ -881,8 +864,7 @@ static void parseRequest(chandle_t * handle) {
 			} while (sent < len);
 			handle->filerd += len;
 			setProcess((uint32_t) ((100 * handle->filerd) / handle->filesz));
-			addMessage(MPV + 1, "Wrote %zu / %zu", handle->filerd,
-					   handle->filesz);
+			addMessage(MPV + 1, "Wrote %zu / %zu", handle->filerd, handle->filesz);
 		}
 		else {
 			addMessage(MPV + 0, "Dummy read");
@@ -891,8 +873,7 @@ static void parseRequest(chandle_t * handle) {
 		if (handle->filerd > handle->filesz) {
 			/* Truncate and hope for the best - 471 
 			 * Looks like Chrome and Firefox read the specs differently */
-			addMessage(0, "Data doen't match size! (%zi)",
-					   handle->filerd - handle->filesz);
+			addMessage(0, "Data doen't match size! (%zi)", handle->filerd - handle->filesz);
 			handle->filerd = handle->filesz;
 		}
 
@@ -992,13 +973,11 @@ static void sendReply(chandle_t * handle) {
 			sprintf(handle->commdata,
 					"HTTP/1.0 200 OK\015\012"
 					"Content-Type: application/json; charset=utf-8\015\012"
-					"Content-Length: %i\015\012\015\012",
-					(int32_t) strlen(jsonLine));
+					"Content-Length: %i\015\012\015\012", (int32_t) strlen(jsonLine));
 			while ((ssize_t) (strlen(jsonLine) + strlen(handle->commdata) + 8)
 				   > handle->commsize) {
 				handle->commsize += MP_BLKSIZE;
-				handle->commdata =
-					(char *) frealloc(handle->commdata, handle->commsize);
+				handle->commdata = (char *) frealloc(handle->commdata, handle->commsize);
 			}
 			strcat(handle->commdata, jsonLine);
 			strcat(handle->commdata, "\015\012");
@@ -1037,8 +1016,7 @@ static void sendReply(chandle_t * handle) {
 			sprintf(handle->commdata,
 					"HTTP/1.0 200 OK\015\012"
 					"Content-Type: %s\015\012"
-					"Content-Length: %zu\015\012\015\012",
-					filedef->mtype, flen);
+					"Content-Length: %zu\015\012\015\012", filedef->mtype, flen);
 			sendloop(handle->sock, handle->commdata, strlen(handle->commdata));
 			filePost(handle->sock, filedef->fname);
 		}
@@ -1047,8 +1025,7 @@ static void sendReply(chandle_t * handle) {
 			sprintf(handle->commdata,
 					"HTTP/1.0 200 OK\015\012"
 					"Content-Type: %s\015\012"
-					"Content-Length: %zu\015\012\015\012",
-					filedef->mtype, filedef->flen);
+					"Content-Length: %zu\015\012\015\012", filedef->mtype, filedef->flen);
 
 			sendloop(handle->sock, handle->commdata, strlen(handle->commdata));
 			sendloop(handle->sock, filedef->fdata, filedef->flen);
@@ -1066,8 +1043,7 @@ static void sendReply(chandle_t * handle) {
 		sprintf(handle->commdata,
 				"HTTP/1.0 200 OK\015\012"
 				"Content-Type: text/plain; charset=utf-8\015\012"
-				"Content-Length: %i\015\012\015\012%s",
-				(int32_t) strlen(VERSION), VERSION);
+				"Content-Length: %i\015\012\015\012%s", (int32_t) strlen(VERSION), VERSION);
 		handle->len = strlen(handle->commdata);
 		break;
 
@@ -1093,8 +1069,7 @@ static void sendReply(chandle_t * handle) {
 
 	case req_current:			/* return "artist - title" line */
 		if (handle->title != NULL) {
-			snprintf(line, MAXPATHLEN, "%s - %s", handle->title->artist,
-					 handle->title->title);
+			snprintf(line, MAXPATHLEN, "%s - %s", handle->title->artist, handle->title->title);
 		}
 		else {
 			snprintf(line, MAXPATHLEN, "<initializing>");
@@ -1102,8 +1077,7 @@ static void sendReply(chandle_t * handle) {
 		sprintf(handle->commdata,
 				"HTTP/1.0 200 OK\015\012"
 				"Content-Type: text/plain; charset=utf-8\015\012"
-				"Content-Length: %i\015\012\015\012%s",
-				(int32_t) strlen(line), line);
+				"Content-Length: %i\015\012\015\012%s", (int32_t) strlen(line), line);
 		handle->len = strlen(handle->commdata);
 		break;
 
@@ -1286,8 +1260,7 @@ static void *mpserver(void *arg) {
 			fail(errno, "Could not open /dev/null!");
 		}
 		if (dup2(devnull, STDIN_FILENO) == -1 ||
-			dup2(devnull, STDOUT_FILENO) == -1 ||
-			dup2(devnull, STDERR_FILENO) == -1) {
+			dup2(devnull, STDOUT_FILENO) == -1 || dup2(devnull, STDERR_FILENO) == -1) {
 			fail(errno, "Could not redirect std channels!");
 		}
 		close(devnull);
@@ -1307,8 +1280,7 @@ static void *mpserver(void *arg) {
 	/* start all the threads */
 	for (int i = 0; i < NUM_THREADS; i++) {
 
-		if (pthread_create(&(threadpool[i]), NULL,
-						   poolthread, (void *) &pool) != 0) {
+		if (pthread_create(&(threadpool[i]), NULL, poolthread, (void *) &pool) != 0) {
 			fail(F_FAIL, "Could not create client handler threadpool!");
 			return NULL;
 		}
@@ -1426,8 +1398,7 @@ int32_t startServer() {
 	if (getDebug() > 1) {
 		addr_list = (struct in_addr **) host_entry->h_addr_list;
 		for (int i = 0; addr_list[i] != NULL; i++) {
-			addMessage(0, "IP address %d: %s\n", i + 1,
-					   inet_ntoa(*addr_list[i]));
+			addMessage(0, "IP address %d: %s\n", i + 1, inet_ntoa(*addr_list[i]));
 		}
 	}
 
@@ -1449,8 +1420,7 @@ int32_t startServer() {
 		mainsocket = socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
 		if (mainsocket == -1)
 			continue;
-		if (setsockopt(mainsocket, SOL_SOCKET, SO_REUSEADDR,
-					   &val, sizeof (int32_t)) < 0) {
+		if (setsockopt(mainsocket, SOL_SOCKET, SO_REUSEADDR, &val, sizeof (int32_t)) < 0) {
 			addMessage(0, "Could not set SO_REUSEADDR on socket!");
 			addError(errno);
 		}

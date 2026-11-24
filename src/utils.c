@@ -584,8 +584,7 @@ int32_t getch(long timeout) {
 	assert(tcgetattr(STDIN_FILENO, &org_opts) == 0);
 
 	memcpy(&new_opts, &org_opts, sizeof (new_opts));
-	new_opts.c_lflag &=
-		~(ICANON | ECHO | ECHOE | ECHOK | ECHONL | ECHOPRT | ECHOKE | ICRNL);
+	new_opts.c_lflag &= ~(ICANON | ECHO | ECHOE | ECHOK | ECHONL | ECHOPRT | ECHOKE | ICRNL);
 	tcsetattr(STDIN_FILENO, TCSANOW, &new_opts);
 
 	pfd.fd = STDIN_FILENO;
@@ -612,8 +611,7 @@ int32_t getch(long timeout) {
  * code will be set to the scancode of the key on release and to the
  * negative scancode on repeat.
  */
-int32_t getEventCode(int32_t * code, int32_t fd, uint32_t timeout,
-					 int32_t repeat) {
+int32_t getEventCode(int32_t * code, int32_t fd, uint32_t timeout, int32_t repeat) {
 	int32_t emergency = 0;
 	struct pollfd pfd;
 	struct input_event ie;

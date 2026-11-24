@@ -56,8 +56,7 @@ static void *_mpHID(void *arg) {
 	mpcmd_t cmd = mpc_idle;
 
 	/* wait for the initialization to be done */
-	while ((getConfig()->status != mpc_play) &&
-		   (getConfig()->status != mpc_quit)) {
+	while ((getConfig()->status != mpc_play) && (getConfig()->status != mpc_quit)) {
 		sleep(1);				// poll every second
 	}
 
@@ -198,27 +197,23 @@ int32_t initHID() {
 		addMessage(1, "No input device set!");
 	}
 	else {
-		snprintf(device, MAXPATHLEN, "/dev/input/by-id/%s",
-				 getConfig()->rcdev);
+		snprintf(device, MAXPATHLEN, "/dev/input/by-id/%s", getConfig()->rcdev);
 		/* check for proper HID entry */
 		fd = open(device, O_RDWR | O_NONBLOCK, S_IRUSR | S_IWUSR);
 		if (fd != -1) {
 			/* try to grab all events */
 			if (ioctl(fd, EVIOCGRAB, 1) != 0) {
-				addMessage(0, "Could not grab HID events! (%s)",
-						   strerror(errno));
+				addMessage(0, "Could not grab HID events! (%s)", strerror(errno));
 				close(fd);
 				return -1;
 			}
 		}
 		else {
 			if (errno == EACCES) {
-				addMessage(0,
-						   "Could not access device, user needs to be in the 'input' group!");
+				addMessage(0, "Could not access device, user needs to be in the 'input' group!");
 			}
 			else {
-				addMessage(0, "No HID device %s (%s)", getConfig()->rcdev,
-						   strerror(errno));
+				addMessage(0, "No HID device %s (%s)", getConfig()->rcdev, strerror(errno));
 			}
 		}
 	}
@@ -242,15 +237,18 @@ mpcmd_t hidCMD(int32_t c) {
 	}
 
 	if (c == '?') {
+		/*  *INDENT-OFF*  */
 		hidPrintline("Commands:\n"
-					 "space - play/pause\n"
-					 " p - previous title\n"
-					 " n - next title\n"
-					 " f - mark as favourite\n"
-					 " d - mark as DNP\n"
-					 " - - mute\n"
-					 " Q - Quit\n"
-					 " . - increase volume\n" " , - decrease volume");
+				"space - play/pause\n"
+				" p - previous title\n"
+				" n - next title\n"
+				" f - mark as favourite\n"
+				" d - mark as DNP\n"
+				" - - mute\n"
+				" Q - Quit\n"
+				" . - increase volume\n"
+				" , - decrease volume");
+		/*  *INDENT-ON*  */
 	}
 	return cmd;
 }

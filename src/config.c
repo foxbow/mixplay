@@ -317,8 +317,7 @@ mpconfig_t *readConfig(void) {
 	if (_cconfig == NULL) {
 		_cconfig = (mpconfig_t *) falloc(1, sizeof (mpconfig_t));
 		_cconfig->msg = msgBuffInit();
-		_cconfig->found =
-			(searchresults_t *) falloc(1, sizeof (searchresults_t));
+		_cconfig->found = (searchresults_t *) falloc(1, sizeof (searchresults_t));
 		_cconfig->found->cid = 0;
 	}
 	else {
@@ -388,8 +387,7 @@ mpconfig_t *readConfig(void) {
 					_cconfig->musicdir = strdup(pos);
 				}
 				else {
-					_cconfig->musicdir =
-						(char *) frealloc(_cconfig->musicdir, strlen(pos) + 2);
+					_cconfig->musicdir = (char *) frealloc(_cconfig->musicdir, strlen(pos) + 2);
 					sprintf(_cconfig->musicdir, "%s/", pos);
 				}
 				if (!isDir(_cconfig->musicdir)) {
@@ -423,8 +421,7 @@ mpconfig_t *readConfig(void) {
 			}
 			if (strstr(line, "fav=") == line) {
 				if (!scanfavplays(pos)) {
-					printf
-						("Number of favplays and profiles does not match!\n");
+					printf("Number of favplays and profiles does not match!\n");
 				}
 			}
 			if (strstr(line, "id=") == line) {
@@ -665,77 +662,55 @@ static void freeConfigContents() {
 
 /**
  * deletes the current playlist
+ * 
  * this is not in musicmanager.c to keep cross-dependecies in
  * config.c low
+ * 
  * @param pl the playlist to wipe
- * @param recursive set if titles should be 
- * @param locked set if the playlist should be locked
- * @param unmark remove MP_INPL from titles
  * @returns NULL
  */
-static mpplaylist_t *_wipePlaylist(mpplaylist_t * pl, bool recursive,
-								   bool locked, bool unmark) {
-	mpplaylist_t *next = NULL;
-
+static mpplaylist_t *_wipePlaylist(mpplaylist_t * pl) {
 	if (pl == NULL) {
 		return NULL;
 	}
-
-	if (!locked)
-		lockPlaylist();
 
 	while (pl->prev != NULL) {
 		pl = pl->prev;
 	}
 
 	while (pl != NULL) {
-		next = pl->next;
-		if (unmark) {
-			pl->title->flags &= ~MP_INPL;
-		}
-		if (recursive) {
-			free(pl->title);
-			pl->title = NULL;
-		}
-		pl->next = NULL;
-		free(pl);
-		pl = next;
+		pl = remFromPL(pl);
 	}
-	if (!locked)
-		unlockPlaylist();
+
 	return NULL;
 }
 
 /*
- * locks playlist
+ * clean up title management
+ * 
+ * wipes playlist and titles. Only used internally on shutdown
  */
 static void wipePTlist(mpconfig_t * control) {
-	if (control->root != NULL) {
-		lockPlaylist();
-		control->current = _wipePlaylist(control->current, false, true, true);
-		control->root = wipeTitles(control->root);
-		unlockPlaylist();
-	}
-	else {
-		control->current = _wipePlaylist(control->current, true, false, true);
-	}
+	lockPlaylist();
+	control->current = _wipePlaylist(control->current);
+	control->root = wipeTitles(control->root);
+	unlockPlaylist();
 }
 
 /*
  * does not lock, since searchlist is single-threaded
  */
 void wipeSearchList(mpconfig_t * control) {
-	control->found->titles =
-		_wipePlaylist(control->found->titles, false, true, false);
+	control->found->titles = _wipePlaylist(control->found->titles);
 }
 
 /*
  * locks playlist while wiping
  */
 void wipePlaylist(mpconfig_t * control) {
-	control->current =
-		_wipePlaylist(control->current, control->mpmode & PM_STREAM, false,
-					  true);
+	lockPlaylist();
+	control->current = _wipePlaylist(control->current);
+	unlockPlaylist();
 }
 
 /** 
@@ -1078,8 +1053,7 @@ profile_t *addProfile(const char *name, const char *url, bool newid) {
 
 	_cconfig->profiles++;
 	_cconfig->profile =
-		(profile_t **) frealloc(_cconfig->profile,
-								_cconfig->profiles * sizeof (profile_t *));
+		(profile_t **) frealloc(_cconfig->profile, _cconfig->profiles * sizeof (profile_t *));
 	_cconfig->profile[_cconfig->profiles - 1] = profile;
 	if (_cconfig->active == 0) {
 		_cconfig->active = profile->id;

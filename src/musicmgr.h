@@ -23,7 +23,8 @@
 #define MP_PDARK 0x0010			/* does not fit the playcount */
 #define MP_TDARK 0x0020			/* does not fit the titles */
 #define MP_ALL   0x003f
-#define MP_MARK  0x0040
+#define MP_SRCH  0x0040			/* title is a search result, has no impact on selections */
+#define MP_MARK  0x0080			/* general purpose marker, only use within one function! */
 // mpc_genre     0x0100
 // mpc_artist    0x0200
 // mpc_album     0x0400
