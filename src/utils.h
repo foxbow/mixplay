@@ -60,6 +60,5 @@ int32_t dowrite(const int32_t fd, const char *buf, const size_t buflen);
 int32_t fileBackup(const char *name);
 int32_t fileRevert(const char *path);
 int32_t getch(long timeout);
-int32_t getEventCode(int32_t * code, int32_t fd, uint32_t timeout,
-					 int32_t repeat);
+int32_t getEventCode(int32_t * code, int32_t fd, uint32_t timeout, int32_t repeat);
 #endif

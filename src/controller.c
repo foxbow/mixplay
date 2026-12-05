@@ -53,8 +53,7 @@ static int32_t playResults(mpcmd_t range, const char *arg, const bool insert) {
 				return 0;
 			}
 			if (config->found->titles == NULL) {
-				addMessage(0, "%i titles found but none in list!",
-						   config->found->tnum);
+				addMessage(0, "%i titles found but none in list!", config->found->tnum);
 				return 0;
 			}
 
@@ -274,8 +273,7 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 	uint32_t profileid;
 	mpcmd_t cmd;
 
-	if ((rcmd == mpc_idle) ||
-		(config->status == mpc_quit) || (config->status == mpc_reset)) {
+	if ((rcmd == mpc_idle) || (config->status == mpc_quit) || (config->status == mpc_reset)) {
 		return;
 	}
 
@@ -555,15 +553,13 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 				else {
 					lockClient(cid);
 					freeProfile(config->profile[profileidx]);
-					for (uint32_t i = profileidx + 1; i < config->profiles;
-						 i++) {
+					for (uint32_t i = profileidx + 1; i < config->profiles; i++) {
 						config->profile[i - 1] = config->profile[i];
 					}
 					config->profiles--;
 					config->profile =
 						(profile_t **) frealloc(config->profile,
-												config->profiles *
-												sizeof (profile_t *));
+												config->profiles * sizeof (profile_t *));
 					writeConfig(NULL);
 					unlockClient(cid);
 					notifyChange(MPCOMM_CONFIG);

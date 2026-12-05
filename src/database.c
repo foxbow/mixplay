@@ -68,8 +68,7 @@ mptitle_t *getTitleForRange(const mpcmd_t range, const char *name) {
 	}
 
 	if (!MPC_ISALBUM(range) && !MPC_ISARTIST(range)) {
-		addMessage(0,
-				   "Can only search represantatives for Artists and Albums!");
+		addMessage(0, "Can only search represantatives for Artists and Albums!");
 		return NULL;
 	}
 
@@ -240,8 +239,7 @@ static int32_t dbPutTitle(int32_t db, mptitle_t * title) {
  * takes a database entry and adds it to a mixplay entry list
  * if there is no list, a new one will be created
  */
-static mptitle_t *addDBTitle(dbentry_t * dbentry, mptitle_t * root,
-							 uint32_t index) {
+static mptitle_t *addDBTitle(dbentry_t * dbentry, mptitle_t * root, uint32_t index) {
 	mptitle_t *entry;
 
 	entry = (mptitle_t *) falloc(1, sizeof (mptitle_t));
@@ -605,8 +603,7 @@ int32_t dbNameCheck(void) {
 							/* currentEntry is in an album, runner in a mix */
 							handleDBL(runner);
 							addMessage(1, "Marked %s", runner->path);
-							fprintf(fp, "## Original at %s\n",
-									currentEntry->path);
+							fprintf(fp, "## Original at %s\n", currentEntry->path);
 							fprintf(fp,
 									"rm \"%s\" >> %s/.mixplay/mixplay.dbl\n\n",
 									runner->path, getenv("HOME"));

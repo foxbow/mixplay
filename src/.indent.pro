@@ -9,7 +9,7 @@
 --case-indentation 0
 --space-after-cast
 --indent-level 4
---line-length 79
+--line-length 99
 --dont-cuddle-else
 --dont-format-first-column-comments
 --no-space-after-function-call-names

@@ -49,8 +49,7 @@ int32_t jsonParseFail(jsonObject * jo, const char *func, const char *str,
 	if (jo == NULL) {
 		return -1;
 	}
-	jsonFail(jo, "%s#%i: Found invalid '%c' in JSON pos %i", func, state,
-			 str[i], i);
+	jsonFail(jo, "%s#%i: Found invalid '%c' in JSON pos %i", func, state, str[i], i);
 	jsonFail(jo, "%s", str);
 	return 0;
 }
@@ -814,8 +813,7 @@ char *jsonGetError(jsonObject * jo) {
 		}
 		else {
 			result = (char *)
-				realloc(result,
-						strlen(result) + strlen((char *) errObj->val) + 3);
+				realloc(result, strlen(result) + strlen((char *) errObj->val) + 3);
 		}
 		assert(result != NULL);
 		strcat(result, (char *) errObj->val);
@@ -982,8 +980,7 @@ jsonObject *jsonAddBool(jsonObject * jo, const char *key, const bool val) {
 /**
  * creates a new JSON array object with the values in val and appends it to the end of the given root object chain
  */
-static jsonObject *jsonAddArr(jsonObject * jo, const char *key,
-							  jsonObject * val) {
+static jsonObject *jsonAddArr(jsonObject * jo, const char *key, jsonObject * val) {
 	jo = jsonAppend(jo, key);
 	jo->type = json_array;
 	jo->val = val;
@@ -1010,8 +1007,7 @@ jsonObject *jsonAddStr(jsonObject * jo, const char *key, const char *val) {
 /**
  * creates a new JSON (string) array object and appends it to the end of the given root object chain
  */
-jsonObject *jsonAddStrs(jsonObject * jo, const char *key, char **vals,
-						const int32_t num) {
+jsonObject *jsonAddStrs(jsonObject * jo, const char *key, char **vals, const int32_t num) {
 	jsonObject *buf = NULL;
 	jsonObject *val = NULL;
 	char buffer[20];
@@ -1068,8 +1064,7 @@ int32_t jsonGetLength(jsonObject * jo, char *key) {
 	if (key != NULL) {
 		jo = jsonFetch(jo, key);
 	}
-	if ((jo == NULL) ||
-		((jo->type != json_array) && (jo->type != json_object))) {
+	if ((jo == NULL) || ((jo->type != json_array) && (jo->type != json_object))) {
 		return -1;
 	}
 
@@ -1345,8 +1340,7 @@ jsonObject *jsonDiscard(jsonObject * jo) {
 		jo->key = NULL;
 		/* free value if it's a string, other complex values have been freed */
 		if (((jo->type == json_string) ||
-			 (jo->type == json_number) ||
-			 (jo->type == json_error)) && (jo->val != NULL)) {
+			 (jo->type == json_number) || (jo->type == json_error)) && (jo->val != NULL)) {
 			free(jo->val);
 			jo->val = NULL;
 		}

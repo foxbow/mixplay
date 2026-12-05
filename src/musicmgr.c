@@ -36,8 +36,7 @@ int32_t getListPath(mpcmd_t cmd, char path[MAXPATHLEN]) {
 		if (profile == NULL) {
 			return -1;
 		}
-		snprintf(path, MAXPATHLEN, "%s/.mixplay/%s.", getenv("HOME"),
-				 profile->name);
+		snprintf(path, MAXPATHLEN, "%s/.mixplay/%s.", getenv("HOME"), profile->name);
 		if (MPC_CMD(cmd) == mpc_fav) {
 			strtcat(path, "fav", MAXPATHLEN);
 		}
@@ -111,10 +110,9 @@ mpplaylist_t *addPLDummy(mpplaylist_t * pl, const char *name) {
  * this function either returns pl or the head of the new playlist
  * @param title the title to add
  * @param pl the playlist to add to, if NULL, create new playlist
- * @param mark if true, set inpl on the entry and the title
+ * @param inpl if true, set inpl on the entry and the title
  */
-static mpplaylist_t *appendToPL(mptitle_t * title, mpplaylist_t * pl,
-								bool mark) {
+static mpplaylist_t *appendToPL(mptitle_t * title, mpplaylist_t * pl, bool inpl) {
 	mpplaylist_t *runner = pl;
 
 	if (runner != NULL) {
@@ -124,10 +122,10 @@ static mpplaylist_t *appendToPL(mptitle_t * title, mpplaylist_t * pl,
 		while (runner->next != NULL) {
 			runner = runner->next;
 		}
-		addToPL(title, runner, mark);
+		addToPL(title, runner, inpl);
 	}
 	else {
-		pl = addToPL(title, NULL, mark);
+		pl = addToPL(title, NULL, inpl);
 	}
 	return pl;
 }
@@ -149,8 +147,7 @@ static mptitle_t *skipOverFlags(mptitle_t * current, uint32_t flags) {
 			addMessage(3, "Ran out of titles!");
 			return NULL;
 		}
-	} while ((marker->flags & flags) ||
-			 (favplay && !(marker->flags & MP_FAV)));
+	} while ((marker->flags & flags) || (favplay && !(marker->flags & MP_FAV)));
 
 	return marker;
 }
@@ -191,6 +188,10 @@ mpplaylist_t *remFromPL(mpplaylist_t * pltitle) {
 		/* title has no path, so it's a stream or dummy: discard */
 		if (pltitle->title->path[0] == '\0') {
 			free(pltitle->title);
+		}
+		else if (pltitle->title->flags & MP_SRCH) {
+			/* title was is a search result */
+			pltitle->title->flags &= ~MP_SRCH;
 		}
 		else {
 			/* title is no longer in the playlist */
@@ -233,14 +234,12 @@ int32_t playCount(mptitle_t * title, int32_t skip) {
 				title->skipcount = getConfig()->skipdnp;
 				/* three strikes and you're out */
 				title->skipcount--;
-				addMessage(0, "Marked %s as DNP for skipping!",
-						   title->display);
+				addMessage(0, "Marked %s as DNP for skipping!", title->display);
 				if (!handleRangeCmd((mpcmd_t) (mpc_display | mpc_dnp), title)) {
 					/* Can happen if the title has been marked as a favourite,
 					 * so we have the case that the title is an explicit
 					 * favourite AND was skipped three times... */
-					addMessage(0, "%s is an explicit Favourite!",
-							   title->display);
+					addMessage(0, "%s is an explicit Favourite!", title->display);
 				}
 				else {
 					rv = 1;
@@ -330,22 +329,25 @@ mpplaylist_t *remFromPLByKey(const uint32_t key) {
  * if no target is set.
  * @param title the title to add
  * @param target the playlist to add to, if NULL create new playlist
- * @param mark if true, set inpl on the entry and title
+ * @param inpl if true, set inpl on the entry and title
+ * 
  * @returns target or a pointer to the new playlist
  */
-mpplaylist_t *addToPL(mptitle_t * title, mpplaylist_t * target, bool mark) {
+mpplaylist_t *addToPL(mptitle_t * title, mpplaylist_t * target, bool inpl) {
 	mpplaylist_t *buf = NULL;
 
-	if (mark && (title->flags & MP_INPL)) {
-		addMessage(0, "Trying to add %s twice! (%i)", title->display,
-				   title->flags);
+	if (inpl && (title->flags & MP_INPL)) {
+		addMessage(0, "Trying to add %s twice! (%i)", title->display, title->flags);
 	}
 
 	buf = (mpplaylist_t *) falloc(1, sizeof (mpplaylist_t));
 	memset(buf, 0, sizeof (mpplaylist_t));
 	buf->title = title;
-	if (mark)
+
+	if (inpl)
 		buf->title->flags |= MP_INPL;
+	else
+		buf->title->flags |= MP_SRCH;
 
 	if (target != NULL) {
 		if (target->next != NULL) {
@@ -365,16 +367,14 @@ mpplaylist_t *addToPL(mptitle_t * title, mpplaylist_t * target, bool mark) {
  * helperfunction for scandir() - just return unhidden directories and links
  */
 static int32_t dsel(const struct dirent *entry) {
-	return ((entry->d_name[0] != '.') &&
-			((entry->d_type == DT_DIR) || (entry->d_type == DT_LNK)));
+	return ((entry->d_name[0] != '.') && ((entry->d_type == DT_DIR) || (entry->d_type == DT_LNK)));
 }
 
 /**
  * helperfunction for scandir() - just return unhidden regular music files
  */
 static int32_t msel(const struct dirent *entry) {
-	return ((entry->d_name[0] != '.') &&
-			(entry->d_type == DT_REG) && isMusic(entry->d_name));
+	return ((entry->d_name[0] != '.') && (entry->d_type == DT_REG) && isMusic(entry->d_name));
 }
 
 /**
@@ -585,14 +585,10 @@ static void addAlbum(searchresults_t * res, mptitle_t * title) {
 	if (i == res->lnum) {
 		/* album not yet in list */
 		res->lnum++;
-		res->albums =
-			(searchentry_t *) frealloc(res->albums,
-									   res->lnum * sizeof (searchentry_t));
+		res->albums = (searchentry_t *) frealloc(res->albums, res->lnum * sizeof (searchentry_t));
 		res->albums[i].name = title->album;
 		setFlags(&res->albums[i], mpc_album);
-		res->albart =
-			(searchentry_t *) frealloc(res->albart,
-									   res->lnum * sizeof (searchentry_t));
+		res->albart = (searchentry_t *) frealloc(res->albart, res->lnum * sizeof (searchentry_t));
 		res->albart[i].name = title->artist;
 	}
 	/* fuzzy comparation to avoid collabs turning an album into a sampler */
@@ -634,8 +630,7 @@ int32_t search(const mpcmd_t range, const char *pat, int32_t cid) {
 	if (MPC_ISRECENT(range)) {
 		char *lastal = NULL;
 
-		/* return at last MPPLSIZE titles and last MPPLSIZE albums 
-		 * TODO: This will add the first title of each album as a new title. Questionable! */
+		/* return at last MPPLSIZE titles and last MPPLSIZE albums */
 		do {
 			runner = runner->prev;
 			/* two titles in a row with the same album? */
@@ -709,8 +704,7 @@ int32_t search(const mpcmd_t range, const char *pat, int32_t cid) {
 					res->anum++;
 					res->artists =
 						(searchentry_t *) frealloc(res->artists,
-												   res->anum *
-												   sizeof (searchentry_t));
+												   res->anum * sizeof (searchentry_t));
 					res->artists[i].name = runner->artist;
 					setFlags(&res->artists[i], mpc_artist);
 				}
@@ -885,8 +879,7 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 					if (!(runner->flags & MP_FAV)) {
 						addMessage(4, "[F] %s: %s", ptr->dir, runner->display);
 						/* Save MP_INPL */
-						runner->flags =
-							(runner->flags & MP_INPL) | MP_FAV | range;
+						runner->flags = (runner->flags & MP_INPL) | MP_FAV | range;
 						cnt++;
 					}
 					ptr = NULL;
@@ -1120,8 +1113,7 @@ int32_t delFromList(const mpcmd_t cmd, const char *line) {
  */
 static void movePLEntry(mpplaylist_t * entry, mpplaylist_t * pos) {
 
-	if ((entry == NULL) || (pos == NULL) ||
-		(pos == entry) || (pos->prev == entry)) {
+	if ((entry == NULL) || (pos == NULL) || (pos == entry) || (pos->prev == entry)) {
 		return;
 	}
 
@@ -1349,8 +1341,7 @@ uint64_t countTitles(const uint32_t inc, const uint32_t exc) {
 	}
 
 	do {
-		if (((inc == MP_ALL) || (runner->flags & inc)) &&
-			!(runner->flags & exc)) {
+		if (((inc == MP_ALL) || (runner->flags & inc)) && !(runner->flags & exc)) {
 			cnt++;
 		}
 
@@ -1563,8 +1554,7 @@ static void setPDARK(uint32_t maxp) {
  * @param pcount skip all titles with a higher pcount than this
  * @param maxcount the highest number of playcounts in the db
  */
-static mptitle_t *skipPcount(mptitle_t * guard, uint32_t cnt,
-							 uint32_t * pcount, uint64_t maxcount) {
+static mptitle_t *skipPcount(mptitle_t * guard, uint32_t cnt, uint32_t * pcount, uint64_t maxcount) {
 	mptitle_t *runner = guard;
 
 	/* zero steps is a bad idea but may happen, since we play with random
@@ -1580,8 +1570,7 @@ static mptitle_t *skipPcount(mptitle_t * guard, uint32_t cnt,
 		/* Nothing fits!? Then increase playcount and try again */
 		if (runner == NULL) {
 			(*pcount)++;
-			addMessage(2, "Increasing maxplaycount to %" PRIi32 " (pcount)",
-					   *pcount);
+			addMessage(2, "Increasing maxplaycount to %" PRIi32 " (pcount)", *pcount);
 			if (*pcount > maxcount) {
 				/* We may need to decrease repeats */
 				addMessage(1, "No more titles available");
@@ -1698,19 +1687,16 @@ static bool addNewTitle(uint32_t * pcount) {
 	/* We may have just added the last available title before, so
 	 * make sure the playcount is updated. */
 	while (num == 0) {
-		addMessage(1, "No titles with playcount %" PRIu32 " increasing",
-				   *pcount);
+		addMessage(1, "No titles with playcount %" PRIu32 " increasing", *pcount);
 		(*pcount)++;
 		setPDARK(*pcount);
 		num = countTitles(MP_DEF, MP_HIDE);
 	}
 
-	addMessage(2, "%" PRIu64 " titles available, avoiding %u repeats", num,
-			   getConfig()->spread);
+	addMessage(2, "%" PRIu64 " titles available, avoiding %u repeats", num, getConfig()->spread);
 
 	/* start with some 'random' title */
-	runner =
-		skipPcount(runner, (uint32_t) (random() % num), pcount, maxpcount);
+	runner = skipPcount(runner, (uint32_t) (random() % num), pcount, maxpcount);
 	if (runner == NULL) {
 		addMessage(1, "Off to a bad start!");
 		runner = root;
@@ -1735,8 +1721,7 @@ static bool addNewTitle(uint32_t * pcount) {
 				/* get another with a matching playcount
 				 * these are expensive, so we try to keep the steps
 				 * somewhat reasonable.. */
-				runner =
-					skipPcount(runner, (random() % num), pcount, maxpcount);
+				runner = skipPcount(runner, (random() % num), pcount, maxpcount);
 				if (runner == NULL) {
 					/* back to square one for this round - this is kind of the worst case!
 					 * But may happen occasionally on favplay */
@@ -2167,16 +2152,13 @@ void dumpInfo(bool smooth) {
 					if (dblcnt == 0)
 						addMessage(0, "%s + %i dnp", line, dcount);
 					else
-						addMessage(0, "%s + %i dnp + %i dbl", line,
-								   dcount, dblcnt);
+						addMessage(0, "%s + %i dnp + %i dbl", line, dcount, dblcnt);
 				else if (dcount == 0)
 					addMessage(0, "%s / %i fav", line, favcnt);
 				else if (dblcnt == 0)
-					addMessage(0, "%s + %i dnp / %i fav", line, dcount,
-							   favcnt);
+					addMessage(0, "%s + %i dnp / %i fav", line, dcount, favcnt);
 				else
-					addMessage(0, "%s + %i dnp + %i dbl / %i fav", line,
-							   dcount, dblcnt, favcnt);
+					addMessage(0, "%s + %i dnp + %i dbl / %i fav", line, dcount, dblcnt, favcnt);
 			else
 				addMessage(0, "%s", line);
 		}
@@ -2209,8 +2191,7 @@ void dumpState() {
 	}
 }
 
-static int32_t rangeToLine(mpcmd_t cmd, const mptitle_t * title,
-						   char line[MAXPATHLEN + 2]) {
+static int32_t rangeToLine(mpcmd_t cmd, const mptitle_t * title, char line[MAXPATHLEN + 2]) {
 	if (addRangePrefix(cmd, line) == 0) {
 		switch (MPC_RANGE(cmd)) {
 		case mpc_title:

@@ -126,8 +126,7 @@ long controlVolume(long volume, bool absolute) {
 
 	/* if audio is muted, don't change a thing */
 	if (snd_mixer_selem_has_playback_switch(_elem)) {
-		snd_mixer_selem_get_playback_switch(_elem, SND_MIXER_SCHN_FRONT_LEFT,
-											&mswitch);
+		snd_mixer_selem_get_playback_switch(_elem, SND_MIXER_SCHN_FRONT_LEFT, &mswitch);
 		if (mswitch == 0) {
 			/* if muted from the outside, set to MUTED, otherwise don't 
 			 * accidentially overwrite an AUTOMUTE */
@@ -143,8 +142,7 @@ long controlVolume(long volume, bool absolute) {
 	}
 	else {
 		snd_mixer_handle_events(_handle);
-		snd_mixer_selem_get_playback_volume(_elem, SND_MIXER_SCHN_FRONT_LEFT,
-											&retval);
+		snd_mixer_selem_get_playback_volume(_elem, SND_MIXER_SCHN_FRONT_LEFT, &retval);
 		retval = ((retval * 100) / max) + 1;
 		retval += volume;
 	}
@@ -196,9 +194,7 @@ long toggleMute() {
 	}
 
 	if (snd_mixer_selem_has_playback_switch(_elem)) {
-		snd_mixer_selem_get_playback_switch(_elem,
-											SND_MIXER_SCHN_FRONT_LEFT,
-											&mswitch);
+		snd_mixer_selem_get_playback_switch(_elem, SND_MIXER_SCHN_FRONT_LEFT, &mswitch);
 		if (mswitch == 1) {
 			snd_mixer_selem_set_playback_switch_all(_elem, 0);
 			config->volume = MUTED;

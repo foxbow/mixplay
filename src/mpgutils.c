@@ -167,8 +167,7 @@ static void fillInfo(mpg123_handle * mh, mptitle_t * title) {
 	/* Set some default values as tag info may be incomplete */
 	genPathName(title);
 
-	addMessage(2, "< %s:\n%s -%s\n%s", title->path, title->artist,
-			   title->title, title->album);
+	addMessage(2, "< %s:\n%s -%s\n%s", title->path, title->artist, title->title, title->album);
 
 	strtcpy(path, fullpath(title->path), MAXPATHLEN - 1);
 
@@ -196,17 +195,14 @@ static void fillInfo(mpg123_handle * mh, mptitle_t * title) {
 
 			if (v2->genre) {
 				if ('(' == v2->genre->p[0]) {
-					strtcpy(title->genre, getGenre(atoi(&v2->genre->p[1])),
-							NAMELEN - 1);
+					strtcpy(title->genre, getGenre(atoi(&v2->genre->p[1])), NAMELEN - 1);
 				}
 				else if ((v2->genre->p[0] == '0') || atoi(v2->genre->p) > 0) {
-					strtcpy(title->genre, getGenre(atoi(v2->genre->p)),
-							NAMELEN - 1);
+					strtcpy(title->genre, getGenre(atoi(v2->genre->p)), NAMELEN - 1);
 				}
 				else if (strlen(v2->genre->p) > 0) {
 					if (tagCopy(title->genre, v2->genre) == 1) {
-						addMessage(1, "%s is a genre? check %s", title->genre,
-								   title->path);
+						addMessage(1, "%s is a genre? check %s", title->genre, title->path);
 					}
 				}
 				else {
@@ -216,8 +212,7 @@ static void fillInfo(mpg123_handle * mh, mptitle_t * title) {
 			else {
 				strcpy(title->genre, "unset");
 			}
-			addMessage(3, "V2 %s/%s\n%s", title->artist, title->title,
-					   title->album);
+			addMessage(3, "V2 %s/%s\n%s", title->artist, title->title, title->album);
 		}
 		/* otherwise try v1 data */
 		else if (v1 != NULL) {
@@ -233,8 +228,7 @@ static void fillInfo(mpg123_handle * mh, mptitle_t * title) {
 				strip(title->album, v1->album, 32);
 			}
 			strtcpy(title->genre, getGenre(v1->genre), NAMELEN - 1);
-			addMessage(3, "V1 %s/%s\n%s", title->artist, title->title,
-					   title->album);
+			addMessage(3, "V1 %s/%s\n%s", title->artist, title->title, title->album);
 		}
 		else {
 			addMessage(2, "No MP3 tag info for %s", title->title);
@@ -266,8 +260,7 @@ static void fillInfo(mpg123_handle * mh, mptitle_t * title) {
 			strtcpy(title->title, p + 3, NAMELEN - 1);
 		}
 		else {
-			addMessage(0, "String changed during strtcpy( %s, %s )!",
-					   title->artist, title->title);
+			addMessage(0, "String changed during strtcpy( %s, %s )!", title->artist, title->title);
 		}
 	}
 
@@ -287,8 +280,7 @@ static void fillInfo(mpg123_handle * mh, mptitle_t * title) {
 			strtcpy(title->title, p + 3, NAMELEN - 1);
 		}
 		else {
-			addMessage(0, "String changed during strtcpy( %s, %s )!",
-					   title->artist, title->title);
+			addMessage(0, "String changed during strtcpy( %s, %s )!", title->artist, title->title);
 		}
 	}
 

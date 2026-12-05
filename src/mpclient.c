@@ -83,8 +83,7 @@ static char *sendRequest(const char *path) {
 		return NULL;
 	}
 
-	rlen =
-		strlen("POST /mpctrl/") + strlen(path) + strlen(" http\015\012") + 1;
+	rlen = strlen("POST /mpctrl/") + strlen(path) + strlen(" http\015\012") + 1;
 	req = (char *) falloc(rlen, 1);
 	if (strstr(path, "cmd") == path) {
 		strcpy(req, "POST /mpctrl/");
@@ -138,9 +137,7 @@ static char *sendRequest(const char *path) {
 
 			/* content length larger than received data */
 			if (clen > rlen) {
-				printf
-					("Content length mismatch (expected %zu, received %zu)!\n",
-					 clen, rlen);
+				printf("Content length mismatch (expected %zu, received %zu)!\n", clen, rlen);
 				printf("%s\n", reply);
 			}
 			else {
