@@ -792,7 +792,7 @@ static void parseRequest(chandle_t * handle) {
 		}
 
 		if (snprintf
-			(handle->fpath, MAXPATHLEN, "%s/upload/%s", config->musicdir,
+			(handle->fpath, MAXPATHLEN, "%supload/%s", config->musicdir,
 			 handle->fname) == MAXPATHLEN) {
 			/* Unlikely but not impossible if anyone tries to trigger
 			 * an overflow */
