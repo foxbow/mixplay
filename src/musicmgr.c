@@ -2166,7 +2166,7 @@ void dumpInfo(bool smooth) {
 	}							/* while pl < maxplay */
 
 	if (fixed) {
-		dbWrite(1);
+		dbWrite(true);
 	}
 }
 

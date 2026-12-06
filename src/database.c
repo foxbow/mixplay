@@ -31,7 +31,7 @@ void dbMarkDirty(void) {
 	}
 
 	if (getConfig()->dbDirty++ > 25) {
-		dbWrite(0);
+		dbWrite(false);
 	}
 }
 
@@ -142,7 +142,7 @@ int32_t mp3Exists(const mptitle_t * title) {
  * deletes an entry from the database list
  * This should only be used on a database cleanup!
  */
-static mptitle_t *removeTitle(mptitle_t * entry) {
+mptitle_t *removeTitle(mptitle_t * entry) {
 	mptitle_t *next = NULL;
 
 	if (entry->next != entry) {
@@ -318,50 +318,6 @@ mptitle_t *dbGetMusic() {
 	addMessage(1, "Loaded %i titles from the database", index - 1);
 
 	return (dbroot ? dbroot->next : NULL);
-}
-
-/**
- * checks for removed entries in the database
- * i.e. titles that are in the database but no longer on the medium
- */
-int32_t dbCheckExist(void) {
-	mptitle_t *root;
-	mptitle_t *runner;
-	int32_t num = 0;
-
-	root = getConfig()->root;
-	if (root == NULL) {
-		addAlert(0, "No music in database!");
-		return -1;
-	}
-
-	runner = root;
-	addMessage(0, "Cleaning database");
-	do {
-		if (!mp3Exists(runner)) {
-			runner = removeTitle(runner);
-			if (runner->next == runner) {
-				/* only one title left, do extra check */
-				if (!mp3Exists(runner)) {
-					runner = removeTitle(runner);
-				}
-			}
-			num++;
-		}
-		else {
-			runner = runner->next;
-		}
-	}
-	while ((runner != NULL) && (root != runner));
-
-	if (runner == NULL) {
-		getConfig()->root = NULL;
-	}
-	else if (num > 0) {
-		dbMarkDirty();
-	}
-
-	return num;
 }
 
 static int32_t dbAddTitle(int32_t db, mptitle_t * title) {
@@ -667,7 +623,7 @@ int32_t dbNameCheck(void) {
  * if force is set, the database is written without checking the dbDirty
  * flag.
  */
-void dbWrite(int32_t force) {
+void dbWrite(bool force) {
 	int32_t db;
 	uint32_t index = 1;
 	mptitle_t *root = getConfig()->root;

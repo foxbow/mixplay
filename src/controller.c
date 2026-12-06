@@ -149,7 +149,7 @@ static void *plCheckDoublets(void *cidin) {
 	lockClient(cid);
 	addMessage(0, "Checking for doublets..");
 	/* update database with current playcount etc */
-	dbWrite(0);
+	dbWrite(false);
 
 	i = dbNameCheck();
 	if (i > 0) {
@@ -165,6 +165,94 @@ static void *plCheckDoublets(void *cidin) {
 	return NULL;
 }
 
+/**
+ * checks for broken paths, mainly // entries
+ */
+static int32_t dbCheckPath(void) {
+	mptitle_t *root = getConfig()->root;
+	mptitle_t *runner;
+	int32_t num = 0;
+
+	if (root == NULL) {
+		addAlert(0, "No music in database!");
+		return -1;
+	}
+
+	runner = root;
+	addMessage(0, "Checking database");
+	do {
+		if (strstr(runner->path, "//") != NULL) {
+			runner = removeTitle(runner);
+			num++;
+			if (runner->next == runner) {
+				/* only one title left, do extra check */
+				if (strstr(runner->path, "//") != NULL) {
+					runner = removeTitle(runner);
+					num++;
+				}
+			}
+		}
+		else {
+			runner = runner->next;
+		}
+	}
+	while ((runner != NULL) && (root != runner));
+
+	if (runner == NULL) {
+		getConfig()->root = NULL;
+	}
+	if (num > 0) {
+		dbMarkDirty();
+	}
+
+	return num;
+
+}
+
+/**
+ * checks for removed entries in the database
+ * i.e. titles that are in the database but no longer on the medium
+ */
+static int32_t dbCheckExist(void) {
+	mptitle_t *root;
+	mptitle_t *runner;
+	int32_t num = 0;
+
+	root = getConfig()->root;
+	if (root == NULL) {
+		addAlert(0, "No music in database!");
+		return -1;
+	}
+
+	runner = root;
+	addMessage(0, "Cleaning database");
+	do {
+		if (!mp3Exists(runner)) {
+			runner = removeTitle(runner);
+			if (runner->next == runner) {
+				/* only one title left, do extra check */
+				if (!mp3Exists(runner)) {
+					runner = removeTitle(runner);
+				}
+			}
+			num++;
+		}
+		else {
+			runner = runner->next;
+		}
+	}
+	while ((runner != NULL) && (root != runner));
+
+	if (runner == NULL) {
+		getConfig()->root = NULL;
+	}
+	else if (num > 0) {
+		dbMarkDirty();
+	}
+
+	return num;
+}
+
 static void *plDbClean(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 	mpconfig_t *control = getConfig();
@@ -176,7 +264,19 @@ static void *plDbClean(void *cidin) {
 	addMessage(0, "Database Cleanup");
 
 	/* update database with current playcount etc */
-	dbWrite(0);
+	dbWrite(false);
+
+	addMessage(0, "Checking for invalid paths..");
+	i = dbCheckPath();
+
+	if (i > 0) {
+		addMessage(0, "Removed %i titles", i);
+		changed = 1;
+	}
+	else {
+		addMessage(0, "No titles removed");
+	}
+
 
 	addMessage(0, "Checking for deleted titles..");
 	i = dbCheckExist();
@@ -201,7 +301,7 @@ static void *plDbClean(void *cidin) {
 	}
 
 	if (changed) {
-		dbWrite(1);
+		dbWrite(true);
 		setArtistSpread();
 		if (changed & 1) {
 			checkAfterRemove(ctitle);
@@ -485,7 +585,7 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 				/* switching channels started */
 				config->mpmode |= PM_SWITCH;
 				/* write database if needed */
-				dbWrite(0);
+				dbWrite(false);
 				/* do not touch volume when muted or lineout is active */
 				if ((config->active != 0) && (config->volume > 0)) {
 					getProfile(config->active)->volume = config->volume;

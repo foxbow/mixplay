@@ -931,7 +931,7 @@ void *reader( __attribute__ ((unused))
 	}
 	while ((control->status != mpc_quit) && (control->status != mpc_reset));
 
-	dbWrite(0);
+	dbWrite(false);
 
 	return NULL;
 }

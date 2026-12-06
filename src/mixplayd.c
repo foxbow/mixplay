@@ -32,7 +32,7 @@
 static void sigint( __attribute__ ((unused))
 				   int32_t signo) {
 	unlink(PIDPATH);
-	dbWrite(0);
+	dbWrite(false);
 	dumpState();
 	abort();
 }

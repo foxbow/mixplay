@@ -24,9 +24,9 @@ typedef struct {
 #define ESIZE sizeof(mptitle_t)
 
 mptitle_t *dbGetMusic(void);
-int32_t dbCheckExist(void);
 int32_t dbAddTitles(char *basedir);
-void dbWrite(int32_t);
+void dbWrite(bool force);
+mptitle_t *removeTitle(mptitle_t * entry);
 int32_t dbNameCheck(void);
 mptitle_t *getTitleByIndex(uint32_t index);
 mptitle_t *getTitleForRange(const mpcmd_t range, const char *name);

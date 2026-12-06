@@ -380,7 +380,7 @@ mpconfig_t *readConfig(void) {
 
 			if (strstr(line, "musicdir=") == line) {
 				/* make sure that musicdir ends with a '/' */
-				if (endsWith(line, "/")) {
+				if (endsWith(pos, "/")) {
 					if (_cconfig->musicdir != NULL) {
 						free(_cconfig->musicdir);
 					}
