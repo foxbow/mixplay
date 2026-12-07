@@ -166,72 +166,28 @@ static void *plCheckDoublets(void *cidin) {
 }
 
 /**
- * checks for broken paths, mainly // entries
- */
-static int32_t dbCheckPath(void) {
-	mptitle_t *root = getConfig()->root;
-	mptitle_t *runner;
-	int32_t num = 0;
-
-	if (root == NULL) {
-		addAlert(0, "No music in database!");
-		return -1;
-	}
-
-	runner = root;
-	addMessage(0, "Checking database");
-	do {
-		if (strstr(runner->path, "//") != NULL) {
-			runner = removeTitle(runner);
-			num++;
-			if (runner->next == runner) {
-				/* only one title left, do extra check */
-				if (strstr(runner->path, "//") != NULL) {
-					runner = removeTitle(runner);
-					num++;
-				}
-			}
-		}
-		else {
-			runner = runner->next;
-		}
-	}
-	while ((runner != NULL) && (root != runner));
-
-	if (runner == NULL) {
-		getConfig()->root = NULL;
-	}
-	if (num > 0) {
-		dbMarkDirty();
-	}
-
-	return num;
-
-}
-
-/**
- * checks for removed entries in the database
+ * checks for removed and broken path entries in the database
+ * 
  * i.e. titles that are in the database but no longer on the medium
+ * or that have an empty subpath, like "//"
  */
 static int32_t dbCheckExist(void) {
-	mptitle_t *root;
-	mptitle_t *runner;
+	mptitle_t *root = getConfig()->root;
+	mptitle_t *runner = root;
 	int32_t num = 0;
 
-	root = getConfig()->root;
 	if (root == NULL) {
 		addAlert(0, "No music in database!");
 		return -1;
 	}
 
-	runner = root;
 	addMessage(0, "Cleaning database");
 	do {
-		if (!mp3Exists(runner)) {
+		if (!mp3Exists(runner) || (strstr(runner->path, "//") != NULL)) {
 			runner = removeTitle(runner);
 			if (runner->next == runner) {
 				/* only one title left, do extra check */
-				if (!mp3Exists(runner)) {
+				if (!mp3Exists(runner) || (strstr(runner->path, "//") != NULL)) {
 					runner = removeTitle(runner);
 				}
 			}
@@ -258,7 +214,11 @@ static void *plDbClean(void *cidin) {
 	mpconfig_t *control = getConfig();
 	mptitle_t *ctitle = getCurrentTitle();
 	int32_t i;
-	int32_t changed = 0;
+	enum {
+		unchanged = 0,
+		removed = 1,
+		added = 2
+	} changed = unchanged;
 
 	lockClient(cid);
 	addMessage(0, "Database Cleanup");
@@ -266,24 +226,12 @@ static void *plDbClean(void *cidin) {
 	/* update database with current playcount etc */
 	dbWrite(false);
 
-	addMessage(0, "Checking for invalid paths..");
-	i = dbCheckPath();
-
-	if (i > 0) {
-		addMessage(0, "Removed %i titles", i);
-		changed = 1;
-	}
-	else {
-		addMessage(0, "No titles removed");
-	}
-
-
 	addMessage(0, "Checking for deleted titles..");
 	i = dbCheckExist();
 
 	if (i > 0) {
 		addMessage(0, "Removed %i titles", i);
-		changed = 1;
+		changed = removed;
 	}
 	else {
 		addMessage(0, "No titles removed");
@@ -294,7 +242,7 @@ static void *plDbClean(void *cidin) {
 
 	if (i > 0) {
 		addMessage(0, "Added %i new titles", i);
-		changed |= 2;
+		changed |= added;
 	}
 	else {
 		addMessage(0, "No titles to be added");
@@ -303,7 +251,7 @@ static void *plDbClean(void *cidin) {
 	if (changed) {
 		dbWrite(true);
 		setArtistSpread();
-		if (changed & 1) {
+		if (changed & removed) {
 			checkAfterRemove(ctitle);
 		}
 	}

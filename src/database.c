@@ -358,13 +358,12 @@ void dbAddPath(mptitle_t * title) {
 int32_t dbAddTitles(char *basedir) {
 	mptitle_t *fsroot;
 	mptitle_t *fsnext;
-	mptitle_t *dbroot;
+	mptitle_t *dbroot = getConfig()->root;
 	mptitle_t *dbrunner;
 	uint32_t mean = 0;
 	uint32_t index = 0;
 	int32_t num = 0, db = 0;
 
-	dbroot = getConfig()->root;
 	if (dbroot == NULL) {
 		addMessage(0, "No database loaded!");
 	}
@@ -392,6 +391,7 @@ int32_t dbAddTitles(char *basedir) {
 
 	db = dbOpen();
 	if (db == -1) {
+		addAlert(-1, "The database is lost!?");
 		getConfig()->root = wipeTitles(getConfig()->root);
 		return -1;
 	}
