@@ -11,6 +11,7 @@
 #include "database.h"
 #include "utils.h"
 #include "mpgutils.h"
+#include "config.h"
 
 /**
  * closes the database file
@@ -85,30 +86,41 @@ mptitle_t *getTitleForRange(const mpcmd_t range, const char *name) {
 	return NULL;
 }
 
-/* compares two strings backwards.
-   returns 0 on inequality
-           1 on equality
-   used to compare paths since the difference is more likely to be at the end
-   so the difference will we noted faster and with more than 5k titles things
-   like these start to matter */
-static int32_t strreq(const char *str1, const char *str2) {
-	size_t len = strlen(str1);
+// Do not check suffix - strlen(".mp3")
+#define DOTMP3 4
+/**
+ * check if two paths match
+ * 
+ * used to check if a title is already in the database. To speed things up
+ * we do not check the musicdir prefix nor the suffix and start from the 
+ * end as the differences are more likely to start there. Also we do not
+ * even start checking if the strings are not of equal length.
+ * 
+ * @param p1 [in] path 1 to check
+ * @param p2 [in] path 2 to check
+ * 
+ * @return true if the paths are equal
+ */
+static bool _checkPath(const char *p1, const char *p2) {
+	// sanity check
+	assert((p1 != NULL) && (p2 != NULL) && (*p1 != '\0') && (*p2 != '\0'));
+	size_t l1 = strlen(p1) - DOTMP3;
+	size_t l2 = strlen(p2) - DOTMP3;
 
-	if (strlen(str2) != len) {
-		return 0;
+	if (l1 != l2)
+		return false;
+	// do not dive into the musicdir
+	l2 = l1 - strlen(getConfig()->musicdir);
+	while (l1 > l2) {
+		l1--;
+		if (p1[l1] != p2[l1])
+			return false;
 	}
-
-	do {
-		if (str1[len] != str2[len]) {
-			return 0;
-		}
-	} while (--len != 0);
-
-	return 1;
+	return true;
 }
 
 /**
- * 	searches for a given path in the mixplay entry list
+ * searches for a given path in the mixplay entry list
  */
 static mptitle_t *findTitle(mptitle_t * base, const char *path) {
 	mptitle_t *runner;
@@ -120,7 +132,7 @@ static mptitle_t *findTitle(mptitle_t * base, const char *path) {
 	runner = base;
 
 	do {
-		if (strreq(runner->path, path)) {
+		if (_checkPath(runner->path, path)) {
 			return runner;
 		}
 
@@ -359,7 +371,6 @@ int32_t dbAddTitles(char *basedir) {
 	mptitle_t *fsroot;
 	mptitle_t *fsnext;
 	mptitle_t *dbroot = getConfig()->root;
-	mptitle_t *dbrunner;
 	uint32_t mean = 0;
 	uint32_t index = 0;
 	int32_t num = 0, db = 0;
@@ -397,9 +408,7 @@ int32_t dbAddTitles(char *basedir) {
 	}
 
 	while (NULL != fsroot) {
-		dbrunner = findTitle(dbroot, fsroot->path);
-
-		if (NULL == dbrunner) {
+		if (findTitle(dbroot, fsroot->path) == NULL) {
 			fsnext = fsroot->next;
 			/* This was the last title in fsroot */
 			if (fsnext == fsroot) {
