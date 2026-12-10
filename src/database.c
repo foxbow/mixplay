@@ -364,29 +364,17 @@ void dbAddPath(mptitle_t * title) {
 }
 
 /**
- * adds new titles to the database
- * the new titles will have a playcount set to blend into the mix
+ * merge dbNameCheck and dbAddTitles
  */
-int32_t dbAddTitles(char *basedir) {
+int32_t dbUpdateTitles(char *basedir) {
 	mptitle_t *fsroot;
-	mptitle_t *fsnext;
 	mptitle_t *dbroot = getConfig()->root;
+	mptitle_t *dbrunner;
+	mptitle_t *fsrunner;
 	uint32_t mean = 0;
 	uint32_t index = 0;
 	int32_t num = 0, db = 0;
 
-	if (dbroot == NULL) {
-		addMessage(0, "No database loaded!");
-	}
-	else {
-		addMessage(0, "Adding new titles");
-		index = dbroot->prev->key;
-		mean = getNewPlaycount();
-	}
-
-	addMessage(0, "Using mean playcount %d", mean);
-	addMessage(0, "%d titles in current database", index);
-	index++;
 
 	/* scan directory */
 	addMessage(0, "Scanning...");
@@ -398,17 +386,41 @@ int32_t dbAddTitles(char *basedir) {
 
 	fsroot = fsroot->next;
 
-	addMessage(0, "Adding titles...");
+	if (dbroot != NULL) {
+		addMessage(0, "Comparing files and database");
+		index = dbroot->prev->key;
+		mean = getNewPlaycount();
 
-	db = dbOpen();
-	if (db == -1) {
-		addAlert(-1, "The database is lost!?");
-		getConfig()->root = wipeTitles(getConfig()->root);
-		return -1;
-	}
+		addMessage(0, "Using mean playcount %d", mean);
+		addMessage(0, "%d titles in current database", index);
+		index++;
+		dbrunner = dbroot;
+		// go through the database
+		do {
+			if (fsroot == NULL)
+				break;
+			fsrunner = fsroot;
+			// check is the db title is in the fs
+			do {
+				if (_checkPath(fsrunner->path, dbrunner->path)) {
+					fsroot = removeTitle(fsrunner);
+					break;
+				}
+				else {
+					fsrunner = fsrunner->next;
+				}
+			} while (fsrunner != fsroot);
+			// we could not find the database title in the scan!
+			if (fsrunner == fsroot) {
+				addMessage(0, "removing %s", dbrunner->display);
+				dbrunner = removeTitle(dbrunner);
+			}
+		} while (dbrunner && (dbrunner != dbroot));
 
-	while (NULL != fsroot) {
-		if (findTitle(dbroot, fsroot->path) == NULL) {
+		while (fsroot != NULL) {
+			addMessage(0, "Adding %s", fsroot->display);
+#if 0
+// fixme!!          
 			fsnext = fsroot->next;
 			/* This was the last title in fsroot */
 			if (fsnext == fsroot) {
@@ -440,20 +452,105 @@ int32_t dbAddTitles(char *basedir) {
 			num++;
 
 			fsroot = fsnext;
+#endif
+		}
+	}
+
+/**
+ * adds new titles to the database
+ * the new titles will have a playcount set to blend into the mix
+ */
+	int32_t dbAddTitles(char *basedir) {
+		mptitle_t *fsroot;
+		mptitle_t *fsnext;
+		mptitle_t *dbroot = getConfig()->root;
+		uint32_t mean = 0;
+		uint32_t index = 0;
+		int32_t num = 0, db = 0;
+
+		if (dbroot == NULL) {
+			addMessage(0, "No database loaded!");
 		}
 		else {
-			fsroot = removeTitle(fsroot);
+			addMessage(0, "Adding new titles");
+			index = dbroot->prev->key;
+			mean = getNewPlaycount();
 		}
-	}
-	dbClose(db);
 
-	if (getConfig()->root == NULL) {
-		addMessage(0, "Setting new active database");
-		getConfig()->root = dbroot;
-	}
+		addMessage(0, "Using mean playcount %d", mean);
+		addMessage(0, "%d titles in current database", index);
+		index++;
 
-	return num;
-}
+		/* scan directory */
+		addMessage(0, "Scanning...");
+		fsroot = recurse(basedir, NULL);
+		if (fsroot == NULL) {
+			addAlert(0, "No music found in<br>%s!", basedir);
+			return 0;
+		}
+
+		fsroot = fsroot->next;
+
+		addMessage(0, "Adding titles...");
+
+		db = dbOpen();
+		if (db == -1) {
+			addAlert(-1, "The database is lost!?");
+			getConfig()->root = wipeTitles(getConfig()->root);
+			return -1;
+		}
+
+		/* this is inefficient!
+		 * go through the current titles and remove the existing from
+		 * the fsroot. If fsroot is empty, there are no new titles.
+		 * In this pass, no longer existing titles can be removed too */
+		while (NULL != fsroot) {
+			if (findTitle(dbroot, fsroot->path) == NULL) {
+				fsnext = fsroot->next;
+				/* This was the last title in fsroot */
+				if (fsnext == fsroot) {
+					fsnext = NULL;
+				}
+
+				fsroot->playcount = mean;
+				fsroot->favpcount = mean;
+				fsroot->key = index++;
+				addMessage(1, "Adding %s", fsroot->display);
+				dbAddTitle(db, fsroot);
+
+				/* unlink title from fsroot */
+				fsroot->prev->next = fsroot->next;
+				fsroot->next->prev = fsroot->prev;
+
+				/* add title to dbroot */
+				if (dbroot == NULL) {
+					dbroot = fsroot;
+					dbroot->prev = dbroot;
+					dbroot->next = dbroot;
+				}
+				else {
+					dbroot->prev->next = fsroot;
+					fsroot->prev = dbroot->prev;
+					fsroot->next = dbroot;
+					dbroot->prev = fsroot;
+				}
+				num++;
+
+				fsroot = fsnext;
+			}
+			else {
+				fsroot = removeTitle(fsroot);
+			}
+		}
+		dbClose(db);
+
+		if (getConfig()->root == NULL) {
+			addMessage(0, "Setting new active database");
+			getConfig()->root = dbroot;
+		}
+
+		return num;
+	}
 
 /**
  * check if the 'range' part of the title is part of the path
@@ -461,169 +558,169 @@ int32_t dbAddTitles(char *basedir) {
  * part of a dedicated album or just floating in a mix dir
  * or a sampler.
  */
-static int32_t checkPath(mptitle_t * entry, int32_t range) {
-	char path[MAXPATHLEN];
-	char check[NAMELEN] = "";
-	char *pos;
+	static int32_t checkPath(mptitle_t * entry, int32_t range) {
+		char path[MAXPATHLEN];
+		char check[NAMELEN] = "";
+		char *pos;
 
-	strltcpy(path, entry->path, MAXPATHLEN);
-	pos = strrchr(path, '/');
-	if (NULL != pos) {
-		*pos = 0;
-	}
+		strltcpy(path, entry->path, MAXPATHLEN);
+		pos = strrchr(path, '/');
+		if (NULL != pos) {
+			*pos = 0;
+		}
 
-	switch (range) {
-	case mpc_artist:
-		strltcpy(check, entry->artist, NAMELEN);
-		break;
-	case mpc_album:
-		strltcpy(check, entry->artist, NAMELEN);
-		break;
-	default:
-		fail(F_FAIL, "checkPath() range %i not implemented!\n", range);
-		break;
+		switch (range) {
+		case mpc_artist:
+			strltcpy(check, entry->artist, NAMELEN);
+			break;
+		case mpc_album:
+			strltcpy(check, entry->artist, NAMELEN);
+			break;
+		default:
+			fail(F_FAIL, "checkPath() range %i not implemented!\n", range);
+			break;
+		}
+		return (strstr(path, check) != NULL);
 	}
-	return (strstr(path, check) != NULL);
-}
 
 /**
  * This should probably move to musicmgr..
  */
-int32_t dbNameCheck(void) {
-	mptitle_t *root;
-	mptitle_t *currentEntry;
-	mptitle_t *runner;
-	int32_t count = 0;
-	int32_t qcnt = 0;
-	FILE *fp;
-	int32_t match;
-	char rmpath[MAXPATHLEN + 1];
+	int32_t dbNameCheck(void) {
+		mptitle_t *root;
+		mptitle_t *currentEntry;
+		mptitle_t *runner;
+		int32_t count = 0;
+		int32_t qcnt = 0;
+		FILE *fp;
+		int32_t match;
+		char rmpath[MAXPATHLEN + 1];
 
-	/* not using the live database as we need the marker */
-	/* TODO: this is no longer true, check! */
-	root = dbGetMusic();
-	if (root == NULL) {
-		addAlert(0, "No music in database!");
-		return -1;
-	}
+		/* not using the live database as we need the marker */
+		/* TODO: this is no longer true, check! */
+		root = dbGetMusic();
+		if (root == NULL) {
+			addAlert(0, "No music in database!");
+			return -1;
+		}
 
-	snprintf(rmpath, MAXPATHLEN, "%s/.mixplay/rmlist.sh", getenv("HOME"));
-	fp = fopen(rmpath, "w");
-	if (NULL == fp) {
-		addAlert(0, "Could not open<br>%s<br>for writing!", rmpath);
-		return -1;
-	}
+		snprintf(rmpath, MAXPATHLEN, "%s/.mixplay/rmlist.sh", getenv("HOME"));
+		fp = fopen(rmpath, "w");
+		if (NULL == fp) {
+			addAlert(0, "Could not open<br>%s<br>for writing!", rmpath);
+			return -1;
+		}
 
-	addMessage(0, "Namechecking");
-	/* start with a clean list, old doublets may have been deleted by now */
-	getConfig()->dbllist = wipeList(getConfig()->dbllist);
-	getListPath(mpc_doublets, rmpath);
-	unlink(rmpath);
+		addMessage(0, "Namechecking");
+		/* start with a clean list, old doublets may have been deleted by now */
+		getConfig()->dbllist = wipeList(getConfig()->dbllist);
+		getListPath(mpc_doublets, rmpath);
+		unlink(rmpath);
 
-	fprintf(fp, "#!/bin/bash\n");
+		fprintf(fp, "#!/bin/bash\n");
 
-	currentEntry = root;
-	while (currentEntry->next != root) {
-		if (!(currentEntry->flags & MP_MARK)) {
-			runner = currentEntry->next;
-			do {
-				if (!(runner->flags & MP_MARK)) {
-					/* if the titles identify the same, check their paths */
-					if (strcmp(runner->display, currentEntry->display) == 0) {
-						match = 0;
-						if (checkPath(runner, mpc_artist)) {
-							match |= 1;
-						}
-						if (checkPath(runner, mpc_album)) {
-							match |= 2;
-						}
-						if (checkPath(currentEntry, mpc_artist)) {
-							match |= 4;
-						}
-						if (checkPath(currentEntry, mpc_album)) {
-							match |= 8;
-						}
+		currentEntry = root;
+		while (currentEntry->next != root) {
+			if (!(currentEntry->flags & MP_MARK)) {
+				runner = currentEntry->next;
+				do {
+					if (!(runner->flags & MP_MARK)) {
+						/* if the titles identify the same, check their paths */
+						if (strcmp(runner->display, currentEntry->display) == 0) {
+							match = 0;
+							if (checkPath(runner, mpc_artist)) {
+								match |= 1;
+							}
+							if (checkPath(runner, mpc_album)) {
+								match |= 2;
+							}
+							if (checkPath(currentEntry, mpc_artist)) {
+								match |= 4;
+							}
+							if (checkPath(currentEntry, mpc_album)) {
+								match |= 8;
+							}
 
-						switch (match) {
-						case 1:	/* 0001 */
-						case 2:	/* 0010 */
-						case 3:	/* 0011 */
-						case 7:	/* 0111 */
-						case 11:	/* 1011 */
-							/* runner is in an album, currentEntry in a mix */
-							handleDBL(currentEntry);
-							addMessage(1, "Marked %s", currentEntry->path);
-							fprintf(fp, "## Original at %s\n", runner->path);
-							fprintf(fp,
-									"rm \"%s\" >> %s/.mixplay/mixplay.dbl\n\n",
-									currentEntry->path, getenv("HOME"));
-							runner->flags |= MP_MARK;
-							count++;
-							break;
-						case 4:	/* 0100 */
-						case 8:	/* 1000 */
-						case 12:	/* 1100 */
-						case 13:	/* 1101 */
-						case 14:	/* 1110 */
-							/* currentEntry is in an album, runner in a mix */
-							handleDBL(runner);
-							addMessage(1, "Marked %s", runner->path);
-							fprintf(fp, "## Original at %s\n", currentEntry->path);
-							fprintf(fp,
-									"rm \"%s\" >> %s/.mixplay/mixplay.dbl\n\n",
-									runner->path, getenv("HOME"));
-							currentEntry->flags |= MP_MARK;
-							count++;
-							break;
-						case 0:	/* 0000 */
-						case 5:	/* 0101 */
-						case 6:	/* 0110 */
-						case 9:	/* 1001 */
-						case 10:	/* 1010 */
-							/* both seem to be in a sampler/mix */
-							fprintf(fp, "## Uncertain match! Either:\n");
-							fprintf(fp, "#rm \"%s\"\n", currentEntry->path);
-							fprintf(fp,
-									"#echo \"%s\" >>  %s/.mixplay/mixplay.dbl\n",
-									currentEntry->path, getenv("HOME"));
-							fprintf(fp, "## Or:\n");
-							fprintf(fp, "#rm \"%s\"\n", runner->path);
-							fprintf(fp,
-									"#echo \"%s\" >>  %s/.mixplay/mixplay.dbl\n\n",
-									runner->path, getenv("HOME"));
-							runner->flags |= MP_MARK;	/* make sure only one of the doublets is used for future checkings */
-							qcnt++;
-							break;
-						case 15:	/* 1111 */
-							/* both titles are fine! */
-							break;
-						default:
-							addMessage(0, "Incorrect match: %i", match);
-							break;
+							switch (match) {
+							case 1:	/* 0001 */
+							case 2:	/* 0010 */
+							case 3:	/* 0011 */
+							case 7:	/* 0111 */
+							case 11:	/* 1011 */
+								/* runner is in an album, currentEntry in a mix */
+								handleDBL(currentEntry);
+								addMessage(1, "Marked %s", currentEntry->path);
+								fprintf(fp, "## Original at %s\n", runner->path);
+								fprintf(fp,
+										"rm \"%s\" >> %s/.mixplay/mixplay.dbl\n\n",
+										currentEntry->path, getenv("HOME"));
+								runner->flags |= MP_MARK;
+								count++;
+								break;
+							case 4:	/* 0100 */
+							case 8:	/* 1000 */
+							case 12:	/* 1100 */
+							case 13:	/* 1101 */
+							case 14:	/* 1110 */
+								/* currentEntry is in an album, runner in a mix */
+								handleDBL(runner);
+								addMessage(1, "Marked %s", runner->path);
+								fprintf(fp, "## Original at %s\n", currentEntry->path);
+								fprintf(fp,
+										"rm \"%s\" >> %s/.mixplay/mixplay.dbl\n\n",
+										runner->path, getenv("HOME"));
+								currentEntry->flags |= MP_MARK;
+								count++;
+								break;
+							case 0:	/* 0000 */
+							case 5:	/* 0101 */
+							case 6:	/* 0110 */
+							case 9:	/* 1001 */
+							case 10:	/* 1010 */
+								/* both seem to be in a sampler/mix */
+								fprintf(fp, "## Uncertain match! Either:\n");
+								fprintf(fp, "#rm \"%s\"\n", currentEntry->path);
+								fprintf(fp,
+										"#echo \"%s\" >>  %s/.mixplay/mixplay.dbl\n",
+										currentEntry->path, getenv("HOME"));
+								fprintf(fp, "## Or:\n");
+								fprintf(fp, "#rm \"%s\"\n", runner->path);
+								fprintf(fp,
+										"#echo \"%s\" >>  %s/.mixplay/mixplay.dbl\n\n",
+										runner->path, getenv("HOME"));
+								runner->flags |= MP_MARK;	/* make sure only one of the doublets is used for future checkings */
+								qcnt++;
+								break;
+							case 15:	/* 1111 */
+								/* both titles are fine! */
+								break;
+							default:
+								addMessage(0, "Incorrect match: %i", match);
+								break;
+							}
 						}
 					}
-				}
-				if (currentEntry->flags & MP_MARK) {
-					runner = root;
-				}
-				else {
-					runner = runner->next;
-				}
-			} while (runner != root);
+					if (currentEntry->flags & MP_MARK) {
+						runner = root;
+					}
+					else {
+						runner = runner->next;
+					}
+				} while (runner != root);
+			}
+			currentEntry = currentEntry->next;
 		}
-		currentEntry = currentEntry->next;
-	}
 
-	if (qcnt > 0) {
-		fprintf(fp, "echo \"Remember to clean the database!\"\n");
-		addMessage(0, "Found %i questionable titles", qcnt);
-		addMessage(0, "Check rmlist.sh in config dir");
-	}
-	fclose(fp);
-	wipeTitles(root);
+		if (qcnt > 0) {
+			fprintf(fp, "echo \"Remember to clean the database!\"\n");
+			addMessage(0, "Found %i questionable titles", qcnt);
+			addMessage(0, "Check rmlist.sh in config dir");
+		}
+		fclose(fp);
+		wipeTitles(root);
 
-	return count;
-}
+		return count;
+	}
 
 /**
  * Creates a backup of the current database file and dumps the
@@ -632,38 +729,38 @@ int32_t dbNameCheck(void) {
  * if force is set, the database is written without checking the dbDirty
  * flag.
  */
-void dbWrite(bool force) {
-	int32_t db;
-	uint32_t index = 1;
-	mptitle_t *root = getConfig()->root;
-	mptitle_t *runner = root;
+	void dbWrite(bool force) {
+		int32_t db;
+		uint32_t index = 1;
+		mptitle_t *root = getConfig()->root;
+		mptitle_t *runner = root;
 
-	if (!force && (getConfig()->dbDirty == 0)) {
-		addMessage(1, "No change in database.");
-		return;
+		if (!force && (getConfig()->dbDirty == 0)) {
+			addMessage(1, "No change in database.");
+			return;
+		}
+
+		addMessage(1, "Saving database.");
+		getConfig()->dbDirty = 0;
+
+		if (root == NULL) {
+			addMessage(0, "Trying to save database in play/stream mode!");
+			return;
+		}
+
+		fileBackup(getConfig()->dbname);
+		db = dbOpen();
+		if (db == -1) {
+			return;
+		}
+
+		do {
+			runner->key = index;
+			dbPutTitle(db, runner);
+			index++;
+			runner = runner->next;
+		}
+		while (runner != root);
+
+		dbClose(db);
 	}
-
-	addMessage(1, "Saving database.");
-	getConfig()->dbDirty = 0;
-
-	if (root == NULL) {
-		addMessage(0, "Trying to save database in play/stream mode!");
-		return;
-	}
-
-	fileBackup(getConfig()->dbname);
-	db = dbOpen();
-	if (db == -1) {
-		return;
-	}
-
-	do {
-		runner->key = index;
-		dbPutTitle(db, runner);
-		index++;
-		runner = runner->next;
-	}
-	while (runner != root);
-
-	dbClose(db);
-}
