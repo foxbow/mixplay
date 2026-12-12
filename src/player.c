@@ -150,7 +150,6 @@ static void startPlayer() {
  */
 void *setProfile(void *arg) {
 	profile_t *profile;
-	int32_t num;
 	uint32_t active;
 	mpconfig_t *control = getConfig();
 	char *home = getenv("HOME");
@@ -180,22 +179,17 @@ void *setProfile(void *arg) {
 		return setProfile(NULL);
 	}
 
-	/* only load database if it has not yet been used */
+	/* only load database if it has not yet been used 
+	 * TODO: this is possibly dead code by now! */
 	if (control->root == NULL) {
 		control->root = dbGetMusic();
 		if (NULL == control->root) {
 			addMessage(0, "Scanning musicdir");
-			num = dbAddTitles(control->musicdir);
-			if (0 == num) {
+			dbUpdateTitles();
+			if (!dbWrite(false)) {
 				fail(F_FAIL, "No music found at %s!", control->musicdir);
 			}
-			addMessage(0, "Added %i titles.", num);
-			control->root = dbGetMusic();
-			if (NULL == control->root) {
-				fail(F_FAIL,
-					 "No music found at %s for database %s!\nThis should never happen!",
-					 control->musicdir, control->dbname);
-			}
+			addMessage(0, "Added %i titles.", control->tnum);
 		}
 	}
 

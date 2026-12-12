@@ -1245,34 +1245,64 @@ void moveTitleByIndex(uint32_t from, uint32_t before) {
 	moveTitle(frompos, topos);
 }
 
-mptitle_t *addNewPath(const char *path) {
+/**
+ * appends the title to the root list. Sets the playcount and mp3 
+ * info if not already set.
+ * 
+ * @param newt the new title
+ * 
+ * @returns the newly added title or the duplicate if there is one
+ */
+mptitle_t *appendTitle(mptitle_t * newt) {
 	mptitle_t *tail = getConfig()->root;
-	mptitle_t *newt = (mptitle_t *) falloc(1, sizeof (mptitle_t));
 
-	do {
-		if (strcmp(path, tail->path) == 0) {
-			/* should only happen during development */
-			addMessage(0, "Title already exists in database. Weird!");
-			free(newt);
-			return tail;
+	if (tail != NULL) {
+		do {
+			if (checkPathEq(newt->path, tail->path) == 0) {
+				/* should only happen during development */
+				addMessage(0, "Title already exists in database. Weird!");
+				free(newt);
+				return tail;
+			}
+			tail = tail->next;
 		}
-		tail = tail->next;
+		while (tail != getConfig()->root);
+
+		newt->key = tail->prev->key + 1;
+
+		newt->next = tail->next;
+		newt->prev = tail;
+		tail->next = newt;
+		newt->next->prev = newt;
 	}
-	while (tail != getConfig()->root);
-
-	newt->key = tail->key + 1;
-	newt->playcount = getNewPlaycount();
-	strtcpy(newt->path, path, MAXPATHLEN);
-
-	newt->next = tail->next;
-	newt->prev = tail;
-	tail->next = newt;
-	newt->next->prev = newt;
-
+	else {
+		getConfig()->root = newt;
+		newt->prev = newt;
+		newt->next = newt;
+		newt->key = 0;
+	}
 	fillTagInfo(newt);
 
 	dbMarkDirty();
 	return newt;
+}
+
+/**
+ * creates a new title and adds it to the root list.
+ * 
+ */
+mptitle_t *addNewPath(const char *path) {
+	mptitle_t *newt = (mptitle_t *) falloc(1, sizeof (mptitle_t));
+
+	strtcpy(newt->path, path, MAXPATHLEN);
+	newt->playcount = getNewPlaycount();
+	if (getFavplay()) {
+		newt->favpcount = 0;	// TODO: not completely correct
+	}
+	else {
+		newt->favpcount = newt->playcount;
+	}
+	return appendTitle(newt);
 }
 
 /*
@@ -1295,10 +1325,9 @@ bool mp3FileExists(const char *name) {
 }
 
 /**
- * Insert an entry into the database list and fill it with
- * path and if available, mp3 tag info.
+ * Insert a path entry into the database list.
  */
-mptitle_t *insertTitle(mptitle_t * base, const char *path) {
+static mptitle_t *_insertTitle(mptitle_t * base, const char *path) {
 	mptitle_t *root;
 
 	root = (mptitle_t *) falloc(1, sizeof (mptitle_t));
@@ -1316,7 +1345,6 @@ mptitle_t *insertTitle(mptitle_t * base, const char *path) {
 	}
 
 	strtcpy(root->path, path, MAXPATHLEN);
-	fillTagInfo(root);
 
 	return root;
 }
@@ -1381,6 +1409,12 @@ void setTnum(void) {
 
 /**
  * @brief returns the playcount to be used on newly added titles
+ * 
+ * this is expensive, so the result should be buffered if it is needed
+ * more than once!
+ * 
+ * @returns a playcount to use on newly added titles that makes it 
+ *          likely that the title will neither drown nor be overplayed.
  */
 uint32_t getNewPlaycount() {
 	/* playcount low [0] to high [2] */
@@ -1394,6 +1428,9 @@ uint32_t getNewPlaycount() {
 	uint32_t cnt = 0;
 
 	mptitle_t *base = getConfig()->root;
+
+	if (base == NULL)
+		return 0;
 	mptitle_t *runner = base;
 
 	/* find the three highest playcounts and their number of titles */
@@ -1962,7 +1999,7 @@ mptitle_t *recurse(char *curdir, mptitle_t * files) {
 	for (i = 0; i < num; i++) {
 		activity(0, "Scanning");
 		sprintf(dirbuff, "%s/%s", curdir, entry[i]->d_name);
-		files = insertTitle(files, dirbuff);
+		files = _insertTitle(files, dirbuff);
 		free(entry[i]);
 	}
 

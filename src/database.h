@@ -25,13 +25,14 @@ typedef struct {
 
 mptitle_t *dbGetMusic(void);
 int32_t dbAddTitles(char *basedir);
-void dbWrite(bool force);
+bool dbWrite(bool force);
 mptitle_t *removeTitle(mptitle_t * entry);
-int32_t dbNameCheck(void);
+int32_t dbDoublet(void);
+void dbUpdateTitles(void);
 mptitle_t *getTitleByIndex(uint32_t index);
 mptitle_t *getTitleForRange(const mpcmd_t range, const char *name);
 void dbMarkDirty(void);
 int32_t mp3Exists(const mptitle_t * title);
-void dbAddPath(mptitle_t * title);
+bool checkPathEq(const char *p1, const char *p2);
 
 #endif /* DATABASE_H_ */

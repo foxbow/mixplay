@@ -141,7 +141,7 @@ static void checkAfterRemove(mptitle_t * ctitle) {
  * asnchronous functions to run in the background and allow updates being sent to the
  * client
  */
-static void *plCheckDoublets(void *cidin) {
+static void *_checkDoublets(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 	int32_t i;
 	mptitle_t *ctitle = getCurrentTitle();
@@ -151,7 +151,7 @@ static void *plCheckDoublets(void *cidin) {
 	/* update database with current playcount etc */
 	dbWrite(false);
 
-	i = dbNameCheck();
+	i = dbDoublet();
 	if (i > 0) {
 		addMessage(0, "Marked %i doublets", i);
 		applyLists(0);
@@ -165,103 +165,29 @@ static void *plCheckDoublets(void *cidin) {
 	return NULL;
 }
 
-/**
- * checks for removed and broken path entries in the database
- * 
- * i.e. titles that are in the database but no longer on the medium
- * or that have an empty subpath, like "//"
- */
-static int32_t dbCheckExist(void) {
-	mptitle_t *root = getConfig()->root;
-	mptitle_t *runner = root;
-	int32_t num = 0;
-
-	if (root == NULL) {
-		addAlert(0, "No music in database!");
-		return -1;
-	}
-
-	addMessage(0, "Cleaning database");
-	do {
-		if (!mp3Exists(runner) || (strstr(runner->path, "//") != NULL)) {
-			runner = removeTitle(runner);
-			if (runner->next == runner) {
-				/* only one title left, do extra check */
-				if (!mp3Exists(runner) || (strstr(runner->path, "//") != NULL)) {
-					runner = removeTitle(runner);
-				}
-			}
-			num++;
-		}
-		else {
-			runner = runner->next;
-		}
-	}
-	while ((runner != NULL) && (root != runner));
-
-	if (runner == NULL) {
-		getConfig()->root = NULL;
-	}
-	else if (num > 0) {
-		dbMarkDirty();
-	}
-
-	return num;
-}
-
-static void *plDbClean(void *cidin) {
+static void *_dbClean(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
-	mpconfig_t *control = getConfig();
 	mptitle_t *ctitle = getCurrentTitle();
-	int32_t i;
-	enum {
-		unchanged = 0,
-		removed = 1,
-		added = 2
-	} changed = unchanged;
+
 
 	lockClient(cid);
 	addMessage(0, "Database Cleanup");
 
-	/* update database with current playcount etc */
-	dbWrite(false);
+	dbUpdateTitles();
 
-	addMessage(0, "Checking for deleted titles..");
-	i = dbCheckExist();
-
-	if (i > 0) {
-		addMessage(0, "Removed %i titles", i);
-		changed = removed;
-	}
-	else {
-		addMessage(0, "No titles removed");
-	}
-
-	addMessage(0, "Checking for new titles..");
-	i = dbAddTitles(control->musicdir);
-
-	if (i > 0) {
-		addMessage(0, "Added %i new titles", i);
-		changed |= added;
-	}
-	else {
-		addMessage(0, "No titles to be added");
-	}
-
-	if (changed) {
-		dbWrite(true);
+	/* update database if needed */
+	if (dbWrite(false)) {
 		setArtistSpread();
-		if (changed & removed) {
-			checkAfterRemove(ctitle);
-		}
+		checkAfterRemove(ctitle);
+		setTnum();
 	}
+	addMessage(0, "Database Cleanup done.");
 
-	setTnum();
 	unlockClient(cid);
 	return NULL;
 }
 
-static void *plDbFix(void *cidin) {
+static void *_dbFix(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 
 	lockClient(cid);
@@ -272,7 +198,7 @@ static void *plDbFix(void *cidin) {
 	return NULL;
 }
 
-static void *plDbInfo(void *cidin) {
+static void *_dbInfo(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 
 	lockClient(cid);
@@ -283,7 +209,7 @@ static void *plDbInfo(void *cidin) {
 }
 
 /* simple wrapper to run setProfile as an own thread */
-static void *plSetProfile(void *cidin) {
+static void *_setProfile(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 
 	lockClient(cid);
@@ -471,13 +397,13 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 
 	case mpc_doublets:
 		if (checkPasswd(arg, cid)) {
-			asyncRun(plCheckDoublets, cid);
+			asyncRun(_checkDoublets, cid);
 		}
 		break;
 
 	case mpc_dbclean:
 		if (checkPasswd(arg, cid)) {
-			asyncRun(plDbClean, cid);
+			asyncRun(_dbClean, cid);
 		}
 		break;
 
@@ -539,7 +465,7 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 					getProfile(config->active)->volume = config->volume;
 				}
 				config->active = profileid;
-				asyncRun(plSetProfile, cid);
+				asyncRun(_setProfile, cid);
 			}
 			else {
 				addMessage(0, "Invalid profile %i", profileid);
@@ -677,12 +603,12 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 		break;
 
 	case mpc_dbinfo:
-		asyncRun(plDbInfo, cid);
+		asyncRun(_dbInfo, cid);
 		break;
 
 	case mpc_spread:
 		if ((arg) && checkPasswd(arg, cid)) {
-			asyncRun(plDbFix, cid);
+			asyncRun(_dbFix, cid);
 		}
 		break;
 

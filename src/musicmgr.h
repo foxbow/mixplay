@@ -98,9 +98,9 @@ void plCheck(bool del);
 int32_t writePlaylist(mpplaylist_t * pl, const char *name);
 mpplaylist_t *remFromPL(mpplaylist_t * pltitle);
 
+mptitle_t *appendTitle(mptitle_t * title);
 mptitle_t *recurse(char *curdir, mptitle_t * files);
 mptitle_t *rewindTitles(mptitle_t * base);
-mptitle_t *insertTitle(mptitle_t * base, const char *path);
 int32_t search(const mpcmd_t range, const char *pat, int32_t cid);
 mptitle_t *addNewPath(const char *path);
 bool mp3FileExists(const char *name);
