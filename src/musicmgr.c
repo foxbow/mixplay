@@ -1260,8 +1260,9 @@ mptitle_t *appendTitle(mptitle_t * newt) {
 		do {
 			if (checkPathEq(newt->path, tail->path) == 0) {
 				/* should only happen during development */
-				addMessage(0, "Title already exists in database. Weird!");
-				free(newt);
+				addMessage(0, "Title %s<br>already exists in database. Weird!",
+						   newt->path + strlen(getConfig()->musicdir) + 1);
+				// free(newt); This is a leak in development!
 				return tail;
 			}
 			tail = tail->next;

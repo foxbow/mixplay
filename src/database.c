@@ -130,20 +130,25 @@ int32_t mp3Exists(const mptitle_t * title) {
 
 /**
  * deletes an entry from the database list
- * This should only be used on a database cleanup!
+ * 
+ * @param entry the title to be unlinked from the list
+ * @param inpl also remove the title from the playlist
+ *
+ * @returns the next title in the list
  */
-mptitle_t *removeTitle(mptitle_t * entry) {
+static mptitle_t *removeTitle(mptitle_t * entry, bool inpl) {
 	mptitle_t *next = NULL;
+
+	if (inpl)
+		getConfig()->current = remFromPLByKey(entry->key);
 
 	if (entry->next != entry) {
 		next = entry->next;
 		entry->next->prev = entry->prev;
 		entry->prev->next = entry->next;
 	}
-
-	getConfig()->current = remFromPLByKey(entry->key);
-
 	free(entry);
+
 	return next;
 }
 
@@ -335,7 +340,7 @@ void dbUpdateTitles(void) {
 		addAlert(0, "No music found in<br>%s!", getConfig()->musicdir);
 		return;
 	}
-
+	// recurse returns the last title, so wrap to root.
 	fsroot = fsroot->next;
 
 	if (dbroot != NULL) {
@@ -347,7 +352,7 @@ void dbUpdateTitles(void) {
 			// check is the db title is in the fs
 			do {
 				if (checkPathEq(fsrunner->path, dbrunner->path)) {
-					fsroot = removeTitle(fsrunner);
+					fsroot = removeTitle(fsrunner, false);
 					break;
 				}
 				else {
@@ -358,8 +363,11 @@ void dbUpdateTitles(void) {
 			// we could not find the database title in the scan!
 			if (fsrunner == fsroot) {
 				addMessage(0, "removing %s", dbrunner->display);
-				dbrunner = removeTitle(dbrunner);
+				dbrunner = removeTitle(dbrunner, true);
 				num++;
+			}
+			else {
+				dbrunner = dbrunner->next;
 			}
 		} while (fsroot && dbrunner && (dbrunner != dbroot));
 
@@ -373,9 +381,11 @@ void dbUpdateTitles(void) {
 	while (fsroot != NULL) {
 		fsroot->playcount = npc;
 		appendTitle(fsroot);
-		addMessage(0, "Added %s", fsroot->display);
-		fsroot = removeTitle(fsroot);
-		num++;
+		if (strlen(fsroot->display) > 0) {
+			addMessage(0, "Added %s", fsroot->display);
+			num++;
+		}
+		fsroot = removeTitle(fsroot, false);
 	}
 
 	if (num > 0) {

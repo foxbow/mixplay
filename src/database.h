@@ -26,7 +26,6 @@ typedef struct {
 mptitle_t *dbGetMusic(void);
 int32_t dbAddTitles(char *basedir);
 bool dbWrite(bool force);
-mptitle_t *removeTitle(mptitle_t * entry);
 int32_t dbDoublet(void);
 void dbUpdateTitles(void);
 mptitle_t *getTitleByIndex(uint32_t index);
