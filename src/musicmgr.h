@@ -131,6 +131,7 @@ void setTnum(void);
 #define countflag(x) countTitles((x), MP_NONE)
 uint32_t getPlaycount(mpcount_t range);
 uint32_t getNewPlaycount(void);
+uint32_t getFavPlaycount(uint32_t pc);
 
 void dumpState(void);
 

@@ -322,6 +322,7 @@ void dbUpdateTitles(void) {
 	mptitle_t *fsrunner;
 	int32_t num = 0;
 	uint32_t npc = getNewPlaycount();
+	uint32_t fpc = getFavPlaycount(npc);
 
 	/* scan directory 
 	 * this list will be consumed while checking */
@@ -371,6 +372,7 @@ void dbUpdateTitles(void) {
 
 	while (fsroot != NULL) {
 		fsroot->playcount = npc;
+		fsroot->favpcount = fpc;
 		appendTitle(fsroot);
 		if (strlen(fsroot->display) > 0) {
 			addMessage(0, "Added %s", fsroot->display);

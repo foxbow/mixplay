@@ -870,20 +870,7 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 
 	activity(0, "Applying FAV list");
 
-	if (getFavplay()) {
-		mpplaylist_t *cur = getCurrent();
-
-		while (cur && (cur->title->flags & MP_SRCH)) {
-			cur = cur->next;
-		}
-
-		if (cur == NULL) {
-			addAlert(0, "Only searchresults in playlist!");
-		}
-		else {
-			fpc = cur->title->favpcount;
-		}
-	}
+	fpc = getFavPlaycount(0);
 
 	do {
 		if (!(runner->flags & MP_DBL)) {
@@ -896,7 +883,7 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 						addMessage(4, "[F] %s: %s", ptr->dir, runner->display);
 						/* Save MP_INPL */
 						runner->flags = (runner->flags & MP_INPL) | MP_FAV | range;
-						/* adjust favpcount to be sure */
+						/* adjust favpcount if needed */
 						if (getFavplay())
 							runner->favpcount = fpc;
 						cnt++;
@@ -1265,8 +1252,10 @@ void moveTitleByIndex(uint32_t from, uint32_t before) {
 }
 
 /**
- * appends the title to the root list. Sets the playcount and mp3 
- * info if not already set.
+ * appends the title to the root list. 
+ * 
+ * Sets the mp3 info if not already set, does not set
+ * playcont info.
  * 
  * @param newt the new title
  * 
@@ -1310,26 +1299,28 @@ mptitle_t *appendTitle(mptitle_t * newt) {
 /**
  * creates a new title and adds it to the root list.
  * 
+ * this sets all needed info
+ * 
+ * @param path the path to the mp3 file
+ * 
+ * @returns the new title in the root list
  */
 mptitle_t *addNewPath(const char *path) {
 	mptitle_t *newt = (mptitle_t *) falloc(1, sizeof (mptitle_t));
 
 	strtcpy(newt->path, path, MAXPATHLEN);
 	newt->playcount = getNewPlaycount();
-	if (getFavplay()) {
-		// favpcount is set to the current title's favpcount
-		newt->favpcount = getCurrent()->title->favpcount;
-	}
-	else {
-		newt->favpcount = newt->playcount;
-	}
+	newt->favpcount = getFavPlaycount(newt->playcount);
+
 	return appendTitle(newt);
 }
 
-/*
+/**
  * check if a file with the same name exists in the current database
- * should just be used for actual filenames, paths can b echecked with
+ * should just be used for actual filenames, paths can be checked with
  * access()
+ * 
+ * @note this is questionable as equal name does not mean equal file
  **/
 bool mp3FileExists(const char *name) {
 	mptitle_t *runner = getConfig()->root;
@@ -1424,6 +1415,34 @@ void setTnum(void) {
 		/* the number of titles changes, notify clients */
 		notifyChange(MPCOMM_CONFIG);
 	}
+}
+
+/**
+ * Determine a valid favplaycount
+ * 
+ * @param pc default playcount to return if no valid favpcount can be determined
+ * 
+ * @returns a sensible favpcount
+ */
+uint32_t getFavPlaycount(uint32_t pc) {
+	uint32_t fpc = pc;
+
+	if (getFavplay()) {
+		mpplaylist_t *cur = getCurrent();
+
+		while (cur && (cur->title->flags & MP_SRCH)) {
+			cur = cur->next;
+		}
+
+		if (cur == NULL) {
+			addAlert(0, "Only searchresults in playlist!");
+		}
+		else {
+			fpc = cur->title->favpcount;
+		}
+	}
+
+	return fpc;
 }
 
 #define PERCENT(x,y) ((100 * x)/(y))
