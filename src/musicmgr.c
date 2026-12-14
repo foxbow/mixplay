@@ -857,6 +857,7 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 	mptitle_t *runner = root;
 	int32_t cnt = 0;
 	uint32_t range = 0;
+	uint32_t fpc = 0;
 
 	if (NULL == root) {
 		addMessage(0, "No music loaded for FAVlist");
@@ -869,6 +870,21 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 
 	activity(0, "Applying FAV list");
 
+	if (getFavplay()) {
+		mpplaylist_t *cur = getCurrent();
+
+		while (cur && (cur->title->flags & MP_SRCH)) {
+			cur = cur->next;
+		}
+
+		if (cur == NULL) {
+			addAlert(0, "Only searchresults in playlist!");
+		}
+		else {
+			fpc = cur->title->favpcount;
+		}
+	}
+
 	do {
 		if (!(runner->flags & MP_DBL)) {
 			ptr = favourites;
@@ -880,6 +896,9 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 						addMessage(4, "[F] %s: %s", ptr->dir, runner->display);
 						/* Save MP_INPL */
 						runner->flags = (runner->flags & MP_INPL) | MP_FAV | range;
+						/* adjust favpcount to be sure */
+						if (getFavplay())
+							runner->favpcount = fpc;
 						cnt++;
 					}
 					ptr = NULL;
@@ -1298,7 +1317,8 @@ mptitle_t *addNewPath(const char *path) {
 	strtcpy(newt->path, path, MAXPATHLEN);
 	newt->playcount = getNewPlaycount();
 	if (getFavplay()) {
-		newt->favpcount = 0;	// TODO: not completely correct
+		// favpcount is set to the current title's favpcount
+		newt->favpcount = getCurrent()->title->favpcount;
 	}
 	else {
 		newt->favpcount = newt->playcount;

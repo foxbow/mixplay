@@ -22,15 +22,6 @@ static void dbClose(int32_t db) {
 }
 
 void dbMarkDirty(void) {
-	/* is there a database in use at all? */
-	if (!(getConfig()->mpmode & PM_DATABASE)) {
-		return;
-	}
-	/* ignore changes to the database in favplay mode */
-	if (getFavplay()) {
-		return;
-	}
-
 	if (getConfig()->dbDirty++ > 25) {
 		dbWrite(false);
 	}
