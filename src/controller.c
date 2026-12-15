@@ -177,7 +177,6 @@ static void *_dbClean(void *cidin) {
 
 	/* update database if needed */
 	if (dbWrite(false)) {
-		setArtistSpread();
 		checkAfterRemove(ctitle);
 		setTnum();
 	}

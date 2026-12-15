@@ -143,7 +143,6 @@ static mptitle_t *removeTitle(mptitle_t * entry, bool inpl) {
 	return next;
 }
 
-
 /**
  * turn a database entry into a mixplay structure
  */
@@ -370,15 +369,22 @@ void dbUpdateTitles(void) {
 		}
 	}
 
-	while (fsroot != NULL) {
-		fsroot->playcount = npc;
-		fsroot->favpcount = fpc;
-		appendTitle(fsroot);
-		if (strlen(fsroot->display) > 0) {
-			addMessage(0, "Added %s", fsroot->display);
-			num++;
-		}
-		fsroot = removeTitle(fsroot, false);
+	if (fsroot != NULL) {
+		fsroot->prev->next = NULL;
+		do {
+			fsrunner = fsroot->next;
+			fsroot->playcount = npc;
+			fsroot->favpcount = fpc;
+			appendTitle(fsroot);
+			if (strlen(fsroot->display) > 0) {
+				addMessage(0, "Added %s", fsroot->display);
+				num++;
+			}
+			else {
+				free(fsroot);
+			}
+			fsroot = fsrunner;
+		} while (fsroot != NULL);
 	}
 
 	if (num > 0) {
