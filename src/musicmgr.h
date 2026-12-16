@@ -98,7 +98,6 @@ void plCheck(bool del);
 int32_t writePlaylist(mpplaylist_t * pl, const char *name);
 mpplaylist_t *remFromPL(mpplaylist_t * pltitle);
 
-mptitle_t *appendTitle(mptitle_t * title);
 mptitle_t *recurse(char *curdir, mptitle_t * files);
 mptitle_t *rewindTitles(mptitle_t * base);
 int32_t search(const mpcmd_t range, const char *pat, int32_t cid);

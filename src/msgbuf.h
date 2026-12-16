@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MSGNUM 256
+#define MSGNUM 512
 
 typedef struct {
 	char *msg;

@@ -1252,16 +1252,21 @@ void moveTitleByIndex(uint32_t from, uint32_t before) {
 }
 
 /**
- * appends the title to the root list. 
+ * creates a new title and adds it to the root list.
  * 
- * Sets the mp3 info if not already set, does not set
- * playcont info.
+ * this sets all needed info
  * 
- * @param newt the new title
+ * @param path the path to the mp3 file
  * 
- * @returns the newly added title or the duplicate if there is one
+ * @returns the new title in the root list
  */
-mptitle_t *appendTitle(mptitle_t * newt) {
+mptitle_t *addNewPath(const char *path) {
+	mptitle_t *newt = (mptitle_t *) falloc(1, sizeof (mptitle_t));
+
+	strtcpy(newt->path, path, MAXPATHLEN);
+	newt->playcount = getNewPlaycount();
+	newt->favpcount = getFavPlaycount(newt->playcount);
+
 	mptitle_t *tail = getConfig()->root;
 
 	if (tail != NULL) {
@@ -1293,25 +1298,6 @@ mptitle_t *appendTitle(mptitle_t * newt) {
 
 	dbMarkDirty();
 	return newt;
-}
-
-/**
- * creates a new title and adds it to the root list.
- * 
- * this sets all needed info
- * 
- * @param path the path to the mp3 file
- * 
- * @returns the new title in the root list
- */
-mptitle_t *addNewPath(const char *path) {
-	mptitle_t *newt = (mptitle_t *) falloc(1, sizeof (mptitle_t));
-
-	strtcpy(newt->path, path, MAXPATHLEN);
-	newt->playcount = getNewPlaycount();
-	newt->favpcount = getFavPlaycount(newt->playcount);
-
-	return appendTitle(newt);
 }
 
 /**

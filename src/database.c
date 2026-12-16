@@ -370,21 +370,28 @@ void dbUpdateTitles(void) {
 	}
 
 	if (fsroot != NULL) {
-		fsroot->prev->next = NULL;
+		/* insert the whole list */
+		fsrunner = fsroot->prev;
+		fsrunner->next = dbroot;
+		fsroot->prev = dbroot->prev;
+		fsroot->prev->next = fsroot;
+		dbroot->prev = fsrunner;
+
+		/* fill entries */
 		do {
-			fsrunner = fsroot->next;
 			fsroot->playcount = npc;
 			fsroot->favpcount = fpc;
-			appendTitle(fsroot);
+			fillTagInfo(fsroot);
 			if (strlen(fsroot->display) > 0) {
 				addMessage(0, "Added %s", fsroot->display);
 				num++;
 			}
 			else {
-				free(fsroot);
+				/* when this happens, something wrent horribly wrong! */
+				addAlert(0, "Duplicated %s!", fsroot->display);
 			}
-			fsroot = fsrunner;
-		} while (fsroot != NULL);
+			fsroot = fsroot->next;
+		} while (fsroot != dbroot);
 	}
 
 	if (num > 0) {
