@@ -24,14 +24,14 @@ typedef struct {
 #define ESIZE sizeof(mptitle_t)
 
 mptitle_t *dbGetMusic(void);
-int32_t dbCheckExist(void);
 int32_t dbAddTitles(char *basedir);
-void dbWrite(int32_t);
-int32_t dbNameCheck(void);
+bool dbWrite(bool force);
+int32_t dbDoublet(void);
+void dbUpdateTitles(void);
 mptitle_t *getTitleByIndex(uint32_t index);
 mptitle_t *getTitleForRange(const mpcmd_t range, const char *name);
 void dbMarkDirty(void);
 int32_t mp3Exists(const mptitle_t * title);
-void dbAddPath(mptitle_t * title);
+bool checkPathEq(const char *p1, const char *p2);
 
 #endif /* DATABASE_H_ */

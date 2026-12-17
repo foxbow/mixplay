@@ -11,6 +11,7 @@
 #include "database.h"
 #include "utils.h"
 #include "mpgutils.h"
+#include "config.h"
 
 /**
  * closes the database file
@@ -21,17 +22,8 @@ static void dbClose(int32_t db) {
 }
 
 void dbMarkDirty(void) {
-	/* is there a database in use at all? */
-	if (!(getConfig()->mpmode & PM_DATABASE)) {
-		return;
-	}
-	/* ignore changes to the database in favplay mode */
-	if (getFavplay()) {
-		return;
-	}
-
 	if (getConfig()->dbDirty++ > 25) {
-		dbWrite(0);
+		dbWrite(false);
 	}
 }
 
@@ -85,50 +77,39 @@ mptitle_t *getTitleForRange(const mpcmd_t range, const char *name) {
 	return NULL;
 }
 
-/* compares two strings backwards.
-   returns 0 on inequality
-           1 on equality
-   used to compare paths since the difference is more likely to be at the end
-   so the difference will we noted faster and with more than 5k titles things
-   like these start to matter */
-static int32_t strreq(const char *str1, const char *str2) {
-	size_t len = strlen(str1);
-
-	if (strlen(str2) != len) {
-		return 0;
-	}
-
-	do {
-		if (str1[len] != str2[len]) {
-			return 0;
-		}
-	} while (--len != 0);
-
-	return 1;
-}
-
+// Do not check suffix - strlen(".mp3")
+#define DOTMP3 4
 /**
- * 	searches for a given path in the mixplay entry list
+ * check if two paths match
+ * 
+ * used to check if a title is already in the database. To speed things up
+ * we do not check the musicdir prefix nor the suffix and start from the 
+ * end as the differences are more likely to start there. Also we do not
+ * even start checking if the strings are not of equal length.
+ * 
+ * @param p1 [in] path 1 to check
+ * @param p2 [in] path 2 to check
+ * 
+ * @return true if the paths are equal
+ * 
+ * @note consider moving this to utils
  */
-static mptitle_t *findTitle(mptitle_t * base, const char *path) {
-	mptitle_t *runner;
+bool checkPathEq(const char *p1, const char *p2) {
+	// sanity check
+	assert((p1 != NULL) && (p2 != NULL) && (*p1 != '\0') && (*p2 != '\0'));
+	size_t l1 = strlen(p1) - DOTMP3;
+	size_t l2 = strlen(p2) - DOTMP3;
 
-	if (NULL == base) {
-		return NULL;
+	if (l1 != l2)
+		return false;
+	// do not dive into the musicdir
+	l2 = l1 - strlen(getConfig()->musicdir);
+	while (l1 > l2) {
+		l1--;
+		if (p1[l1] != p2[l1])
+			return false;
 	}
-
-	runner = base;
-
-	do {
-		if (strreq(runner->path, path)) {
-			return runner;
-		}
-
-		runner = runner->next;
-	}
-	while (runner != base);
-
-	return NULL;
+	return true;
 }
 
 /**
@@ -140,23 +121,27 @@ int32_t mp3Exists(const mptitle_t * title) {
 
 /**
  * deletes an entry from the database list
- * This should only be used on a database cleanup!
+ * 
+ * @param entry the title to be unlinked from the list
+ * @param inpl also remove the title from the playlist
+ *
+ * @returns the next title in the list
  */
-static mptitle_t *removeTitle(mptitle_t * entry) {
+static mptitle_t *removeTitle(mptitle_t * entry, bool inpl) {
 	mptitle_t *next = NULL;
+
+	if (inpl)
+		getConfig()->current = remFromPLByKey(entry->key);
 
 	if (entry->next != entry) {
 		next = entry->next;
 		entry->next->prev = entry->prev;
 		entry->prev->next = entry->next;
 	}
-
-	getConfig()->current = remFromPLByKey(entry->key);
-
 	free(entry);
+
 	return next;
 }
-
 
 /**
  * turn a database entry into a mixplay structure
@@ -321,173 +306,99 @@ mptitle_t *dbGetMusic() {
 }
 
 /**
- * checks for removed entries in the database
- * i.e. titles that are in the database but no longer on the medium
+ * refreshes the title database
+ * 
+ * this is not acting on the database but on the internal title list.
+ * The database is written later, so this function should probably be 
+ * moved and renamed.
+ * 
+ * @note rename and move to musicmgr
  */
-int32_t dbCheckExist(void) {
-	mptitle_t *root;
-	mptitle_t *runner;
+void dbUpdateTitles(void) {
+	mptitle_t *fsroot;
+	mptitle_t *dbroot = getConfig()->root;
+	mptitle_t *dbrunner;
+	mptitle_t *fsrunner;
 	int32_t num = 0;
+	uint32_t npc = getNewPlaycount();
+	uint32_t fpc = getFavPlaycount(npc);
 
-	root = getConfig()->root;
-	if (root == NULL) {
-		addAlert(0, "No music in database!");
-		return -1;
-	}
-
-	runner = root;
-	addMessage(0, "Cleaning database");
-	do {
-		if (!mp3Exists(runner)) {
-			runner = removeTitle(runner);
-			if (runner->next == runner) {
-				/* only one title left, do extra check */
-				if (!mp3Exists(runner)) {
-					runner = removeTitle(runner);
-				}
-			}
-			num++;
-		}
-		else {
-			runner = runner->next;
-		}
-	}
-	while ((runner != NULL) && (root != runner));
-
-	if (runner == NULL) {
-		getConfig()->root = NULL;
-	}
-	else if (num > 0) {
-		dbMarkDirty();
-	}
-
-	return num;
-}
-
-static int32_t dbAddTitle(int32_t db, mptitle_t * title) {
-	dbentry_t dbentry;
-
-	assert(0 != db);
-
-	lseek(db, 0, SEEK_END);
-
-	entry2db(title, &dbentry);
-
-	if (write(db, &dbentry, DBESIZE) != DBESIZE) {
-		fail(errno, "Could not write entry %s!", title->path);
-	}
-
-	return 0;
-}
-
-/**
- * the name is misleading, it just is chosen to match addNewPath()
- * where it is used
- */
-void dbAddPath(mptitle_t * title) {
-	int db = dbOpen();
-
-	if (db == -1) {
-		fail(-1, "Database is not available!");
+	/* scan directory 
+	 * this list will be consumed while checking */
+	addMessage(0, "Scanning...");
+	fsroot = recurse(getConfig()->musicdir, NULL);
+	if (fsroot == NULL) {
+		addAlert(0, "No music found in<br>%s!", getConfig()->musicdir);
 		return;
 	}
-	dbAddTitle(db, title);
-	dbClose(db);
-}
-
-/**
- * adds new titles to the database
- * the new titles will have a playcount set to blend into the mix
- */
-int32_t dbAddTitles(char *basedir) {
-	mptitle_t *fsroot;
-	mptitle_t *fsnext;
-	mptitle_t *dbroot;
-	mptitle_t *dbrunner;
-	uint32_t mean = 0;
-	uint32_t index = 0;
-	int32_t num = 0, db = 0;
-
-	dbroot = getConfig()->root;
-	if (dbroot == NULL) {
-		addMessage(0, "No database loaded!");
-	}
-	else {
-		addMessage(0, "Adding new titles");
-		index = dbroot->prev->key;
-		mean = getNewPlaycount();
-	}
-
-	addMessage(0, "Using mean playcount %d", mean);
-	addMessage(0, "%d titles in current database", index);
-	index++;
-
-	/* scan directory */
-	addMessage(0, "Scanning...");
-	fsroot = recurse(basedir, NULL);
-	if (fsroot == NULL) {
-		addAlert(0, "No music found in<br>%s!", basedir);
-		return 0;
-	}
-
+	// recurse returns the last title, so wrap to root.
 	fsroot = fsroot->next;
 
-	addMessage(0, "Adding titles...");
+	if (dbroot != NULL) {
+		addMessage(0, "Comparing files and database");
+		dbrunner = dbroot;
+		// go through the database
+		do {
+			fsrunner = fsroot;
+			// check is the db title is in the fs
+			do {
+				if (checkPathEq(fsrunner->path, dbrunner->path)) {
+					fsroot = removeTitle(fsrunner, false);
+					break;
+				}
+				else {
+					fsrunner = fsrunner->next;
+				}
+			} while (fsrunner != fsroot);
 
-	db = dbOpen();
-	if (db == -1) {
-		getConfig()->root = wipeTitles(getConfig()->root);
-		return -1;
-	}
-
-	while (NULL != fsroot) {
-		dbrunner = findTitle(dbroot, fsroot->path);
-
-		if (NULL == dbrunner) {
-			fsnext = fsroot->next;
-			/* This was the last title in fsroot */
-			if (fsnext == fsroot) {
-				fsnext = NULL;
-			}
-
-			fsroot->playcount = mean;
-			fsroot->favpcount = mean;
-			fsroot->key = index++;
-			addMessage(1, "Adding %s", fsroot->display);
-			dbAddTitle(db, fsroot);
-
-			/* unlink title from fsroot */
-			fsroot->prev->next = fsroot->next;
-			fsroot->next->prev = fsroot->prev;
-
-			/* add title to dbroot */
-			if (dbroot == NULL) {
-				dbroot = fsroot;
-				dbroot->prev = dbroot;
-				dbroot->next = dbroot;
+			// we could not find the database title in the scan!
+			if (fsrunner == fsroot) {
+				addMessage(1, "removing %s", dbrunner->display);
+				dbrunner = removeTitle(dbrunner, true);
+				num++;
 			}
 			else {
-				dbroot->prev->next = fsroot;
-				fsroot->prev = dbroot->prev;
-				fsroot->next = dbroot;
-				dbroot->prev = fsroot;
+				dbrunner = dbrunner->next;
 			}
-			num++;
+		} while (fsroot && dbrunner && (dbrunner != dbroot));
 
-			fsroot = fsnext;
-		}
-		else {
-			fsroot = removeTitle(fsroot);
+		if (num > 0) {
+			addMessage(0, "Removed %i titles", num);
+			dbMarkDirty();
+			num = 0;
 		}
 	}
-	dbClose(db);
 
-	if (getConfig()->root == NULL) {
-		addMessage(0, "Setting new active database");
-		getConfig()->root = dbroot;
+	if (fsroot != NULL) {
+		/* insert the whole list */
+		fsrunner = fsroot->prev;
+		fsrunner->next = dbroot;
+		fsroot->prev = dbroot->prev;
+		fsroot->prev->next = fsroot;
+		dbroot->prev = fsrunner;
+
+		/* fill entries */
+		do {
+			fsroot->playcount = npc;
+			fsroot->favpcount = fpc;
+			fillTagInfo(fsroot);
+			if (strlen(fsroot->display) > 0) {
+				addMessage(1, "Added %s", fsroot->display);
+				num++;
+			}
+			else {
+				/* when this happens, something wrent horribly wrong! */
+				addAlert(0, "Duplicated %s!", fsroot->display);
+			}
+			fsroot = fsroot->next;
+		} while (fsroot != dbroot);
 	}
 
-	return num;
+	if (num > 0) {
+		addMessage(0, "Added %i titles", num);
+		dbMarkDirty();
+		num = 0;
+	}
 }
 
 /**
@@ -522,9 +433,11 @@ static int32_t checkPath(mptitle_t * entry, int32_t range) {
 }
 
 /**
- * This should probably move to musicmgr..
+ * Checks for doublets, so the name is misleading and should be refactored!
+ * 
+ * @note either static in controller or move to musicmgr
  */
-int32_t dbNameCheck(void) {
+int32_t dbDoublet(void) {
 	mptitle_t *root;
 	mptitle_t *currentEntry;
 	mptitle_t *runner;
@@ -667,7 +580,7 @@ int32_t dbNameCheck(void) {
  * if force is set, the database is written without checking the dbDirty
  * flag.
  */
-void dbWrite(int32_t force) {
+bool dbWrite(bool force) {
 	int32_t db;
 	uint32_t index = 1;
 	mptitle_t *root = getConfig()->root;
@@ -675,21 +588,21 @@ void dbWrite(int32_t force) {
 
 	if (!force && (getConfig()->dbDirty == 0)) {
 		addMessage(1, "No change in database.");
-		return;
+		return false;
 	}
 
 	addMessage(1, "Saving database.");
 	getConfig()->dbDirty = 0;
 
 	if (root == NULL) {
-		addMessage(0, "Trying to save database in play/stream mode!");
-		return;
+		addAlert(0, "No titles in database!");
+		return false;
 	}
 
 	fileBackup(getConfig()->dbname);
 	db = dbOpen();
 	if (db == -1) {
-		return;
+		return false;
 	}
 
 	do {
@@ -701,4 +614,5 @@ void dbWrite(int32_t force) {
 	while (runner != root);
 
 	dbClose(db);
+	return true;
 }

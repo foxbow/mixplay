@@ -857,6 +857,7 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 	mptitle_t *runner = root;
 	int32_t cnt = 0;
 	uint32_t range = 0;
+	uint32_t fpc = 0;
 
 	if (NULL == root) {
 		addMessage(0, "No music loaded for FAVlist");
@@ -869,6 +870,8 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 
 	activity(0, "Applying FAV list");
 
+	fpc = getFavPlaycount(0);
+
 	do {
 		if (!(runner->flags & MP_DBL)) {
 			ptr = favourites;
@@ -880,6 +883,9 @@ static int32_t applyFAVlist(marklist_t * favourites) {
 						addMessage(4, "[F] %s: %s", ptr->dir, runner->display);
 						/* Save MP_INPL */
 						runner->flags = (runner->flags & MP_INPL) | MP_FAV | range;
+						/* adjust favpcount if needed */
+						if (getFavplay())
+							runner->favpcount = fpc;
 						cnt++;
 					}
 					ptr = NULL;
@@ -1245,40 +1251,61 @@ void moveTitleByIndex(uint32_t from, uint32_t before) {
 	moveTitle(frompos, topos);
 }
 
+/**
+ * creates a new title and adds it to the root list.
+ * 
+ * this sets all needed info
+ * 
+ * @param path the path to the mp3 file
+ * 
+ * @returns the new title in the root list
+ */
 mptitle_t *addNewPath(const char *path) {
-	mptitle_t *tail = getConfig()->root;
 	mptitle_t *newt = (mptitle_t *) falloc(1, sizeof (mptitle_t));
 
-	do {
-		if (strcmp(path, tail->path) == 0) {
-			/* should only happen during development */
-			addMessage(0, "Title already exists in database. Weird!");
-			free(newt);
-			return tail;
-		}
-		tail = tail->next;
-	}
-	while (tail != getConfig()->root);
-
-	newt->key = tail->key + 1;
-	newt->playcount = getNewPlaycount();
 	strtcpy(newt->path, path, MAXPATHLEN);
+	newt->playcount = getNewPlaycount();
+	newt->favpcount = getFavPlaycount(newt->playcount);
 
-	newt->next = tail->next;
-	newt->prev = tail;
-	tail->next = newt;
-	newt->next->prev = newt;
+	mptitle_t *tail = getConfig()->root;
 
+	if (tail != NULL) {
+		do {
+			if (checkPathEq(newt->path, tail->path)) {
+				/* should only happen during development */
+				addMessage(0, "Title %s<br>already exists in database. Weird!",
+						   newt->path + strlen(getConfig()->musicdir) + 1);
+				return tail;
+			}
+			tail = tail->next;
+		}
+		while (tail != getConfig()->root);
+
+		newt->key = tail->prev->key + 1;
+
+		newt->next = tail;
+		newt->prev = tail->prev;
+		tail->prev->next = newt;
+		tail->prev = newt;
+	}
+	else {
+		getConfig()->root = newt;
+		newt->prev = newt;
+		newt->next = newt;
+		newt->key = 0;
+	}
 	fillTagInfo(newt);
 
 	dbMarkDirty();
 	return newt;
 }
 
-/*
+/**
  * check if a file with the same name exists in the current database
- * should just be used for actual filenames, paths can b echecked with
+ * should just be used for actual filenames, paths can be checked with
  * access()
+ * 
+ * @note this is questionable as equal name does not mean equal file
  **/
 bool mp3FileExists(const char *name) {
 	mptitle_t *runner = getConfig()->root;
@@ -1295,10 +1322,9 @@ bool mp3FileExists(const char *name) {
 }
 
 /**
- * Insert an entry into the database list and fill it with
- * path and if available, mp3 tag info.
+ * Insert a path entry into the database list.
  */
-mptitle_t *insertTitle(mptitle_t * base, const char *path) {
+static mptitle_t *_insertTitle(mptitle_t * base, const char *path) {
 	mptitle_t *root;
 
 	root = (mptitle_t *) falloc(1, sizeof (mptitle_t));
@@ -1316,7 +1342,6 @@ mptitle_t *insertTitle(mptitle_t * base, const char *path) {
 	}
 
 	strtcpy(root->path, path, MAXPATHLEN);
-	fillTagInfo(root);
 
 	return root;
 }
@@ -1377,10 +1402,44 @@ void setTnum(void) {
 	}
 }
 
+/**
+ * Determine a valid favplaycount
+ * 
+ * @param pc default playcount to return if no valid favpcount can be determined
+ * 
+ * @returns a sensible favpcount
+ */
+uint32_t getFavPlaycount(uint32_t pc) {
+	uint32_t fpc = pc;
+
+	if (getFavplay()) {
+		mpplaylist_t *cur = getCurrent();
+
+		while (cur && (cur->title->flags & MP_SRCH)) {
+			cur = cur->next;
+		}
+
+		if (cur == NULL) {
+			addAlert(0, "Only searchresults in playlist!");
+		}
+		else {
+			fpc = cur->title->favpcount;
+		}
+	}
+
+	return fpc;
+}
+
 #define PERCENT(x,y) ((100 * x)/(y))
 
 /**
  * @brief returns the playcount to be used on newly added titles
+ * 
+ * this is expensive, so the result should be buffered if it is needed
+ * more than once!
+ * 
+ * @returns a playcount to use on newly added titles that makes it 
+ *          likely that the title will neither drown nor be overplayed.
  */
 uint32_t getNewPlaycount() {
 	/* playcount low [0] to high [2] */
@@ -1394,6 +1453,9 @@ uint32_t getNewPlaycount() {
 	uint32_t cnt = 0;
 
 	mptitle_t *base = getConfig()->root;
+
+	if (base == NULL)
+		return 0;
 	mptitle_t *runner = base;
 
 	/* find the three highest playcounts and their number of titles */
@@ -1962,7 +2024,7 @@ mptitle_t *recurse(char *curdir, mptitle_t * files) {
 	for (i = 0; i < num; i++) {
 		activity(0, "Scanning");
 		sprintf(dirbuff, "%s/%s", curdir, entry[i]->d_name);
-		files = insertTitle(files, dirbuff);
+		files = _insertTitle(files, dirbuff);
 		free(entry[i]);
 	}
 
@@ -2166,7 +2228,7 @@ void dumpInfo(bool smooth) {
 	}							/* while pl < maxplay */
 
 	if (fixed) {
-		dbWrite(1);
+		dbWrite(true);
 	}
 }
 
