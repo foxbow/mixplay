@@ -353,7 +353,7 @@ void dbUpdateTitles(void) {
 
 			// we could not find the database title in the scan!
 			if (fsrunner == fsroot) {
-				addMessage(0, "removing %s", dbrunner->display);
+				addMessage(1, "removing %s", dbrunner->display);
 				dbrunner = removeTitle(dbrunner, true);
 				num++;
 			}
@@ -383,7 +383,7 @@ void dbUpdateTitles(void) {
 			fsroot->favpcount = fpc;
 			fillTagInfo(fsroot);
 			if (strlen(fsroot->display) > 0) {
-				addMessage(0, "Added %s", fsroot->display);
+				addMessage(1, "Added %s", fsroot->display);
 				num++;
 			}
 			else {
