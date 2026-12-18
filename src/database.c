@@ -379,6 +379,7 @@ void dbUpdateTitles(void) {
 
 		/* fill entries */
 		do {
+			fsroot->key = fsroot->prev->key + 1;
 			fsroot->playcount = npc;
 			fsroot->favpcount = fpc;
 			fillTagInfo(fsroot);
