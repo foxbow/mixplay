@@ -1419,8 +1419,10 @@ uint32_t getFavPlaycount(uint32_t pc) {
 			cur = cur->next;
 		}
 
+		/* No playlist or no fitting entries, 
+		 * not really something all too exciting */
 		if (cur == NULL) {
-			addAlert(0, "Only searchresults in playlist!");
+			addMessage(1, "No usable playlist!");
 		}
 		else {
 			fpc = cur->title->favpcount;
