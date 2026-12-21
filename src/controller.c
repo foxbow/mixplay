@@ -141,7 +141,7 @@ static void checkAfterRemove(mptitle_t * ctitle) {
  * asnchronous functions to run in the background and allow updates being sent to the
  * client
  */
-static void *plCheckDoublets(void *cidin) {
+static void *_checkDoublets(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 	int32_t i;
 	mptitle_t *ctitle = getCurrentTitle();
@@ -149,9 +149,9 @@ static void *plCheckDoublets(void *cidin) {
 	lockClient(cid);
 	addMessage(0, "Checking for doublets..");
 	/* update database with current playcount etc */
-	dbWrite(0);
+	dbWrite(false);
 
-	i = dbNameCheck();
+	i = dbDoublet();
 	if (i > 0) {
 		addMessage(0, "Marked %i doublets", i);
 		applyLists(0);
@@ -165,55 +165,28 @@ static void *plCheckDoublets(void *cidin) {
 	return NULL;
 }
 
-static void *plDbClean(void *cidin) {
+static void *_dbClean(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
-	mpconfig_t *control = getConfig();
 	mptitle_t *ctitle = getCurrentTitle();
-	int32_t i;
-	int32_t changed = 0;
+
 
 	lockClient(cid);
 	addMessage(0, "Database Cleanup");
 
-	/* update database with current playcount etc */
-	dbWrite(0);
+	dbUpdateTitles();
 
-	addMessage(0, "Checking for deleted titles..");
-	i = dbCheckExist();
-
-	if (i > 0) {
-		addMessage(0, "Removed %i titles", i);
-		changed = 1;
+	/* update database if needed */
+	if (dbWrite(false)) {
+		checkAfterRemove(ctitle);
+		setTnum();
 	}
-	else {
-		addMessage(0, "No titles removed");
-	}
+	addMessage(0, "Database Cleanup done.");
 
-	addMessage(0, "Checking for new titles..");
-	i = dbAddTitles(control->musicdir);
-
-	if (i > 0) {
-		addMessage(0, "Added %i new titles", i);
-		changed |= 2;
-	}
-	else {
-		addMessage(0, "No titles to be added");
-	}
-
-	if (changed) {
-		dbWrite(1);
-		setArtistSpread();
-		if (changed & 1) {
-			checkAfterRemove(ctitle);
-		}
-	}
-
-	setTnum();
 	unlockClient(cid);
 	return NULL;
 }
 
-static void *plDbFix(void *cidin) {
+static void *_dbFix(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 
 	lockClient(cid);
@@ -224,7 +197,7 @@ static void *plDbFix(void *cidin) {
 	return NULL;
 }
 
-static void *plDbInfo(void *cidin) {
+static void *_dbInfo(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 
 	lockClient(cid);
@@ -235,7 +208,7 @@ static void *plDbInfo(void *cidin) {
 }
 
 /* simple wrapper to run setProfile as an own thread */
-static void *plSetProfile(void *cidin) {
+static void *_setProfile(void *cidin) {
 	int32_t cid = (int32_t) (long) cidin;
 
 	lockClient(cid);
@@ -423,13 +396,13 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 
 	case mpc_doublets:
 		if (checkPasswd(arg, cid)) {
-			asyncRun(plCheckDoublets, cid);
+			asyncRun(_checkDoublets, cid);
 		}
 		break;
 
 	case mpc_dbclean:
 		if (checkPasswd(arg, cid)) {
-			asyncRun(plDbClean, cid);
+			asyncRun(_dbClean, cid);
 		}
 		break;
 
@@ -485,13 +458,13 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 				/* switching channels started */
 				config->mpmode |= PM_SWITCH;
 				/* write database if needed */
-				dbWrite(0);
+				dbWrite(false);
 				/* do not touch volume when muted or lineout is active */
 				if ((config->active != 0) && (config->volume > 0)) {
 					getProfile(config->active)->volume = config->volume;
 				}
 				config->active = profileid;
-				asyncRun(plSetProfile, cid);
+				asyncRun(_setProfile, cid);
 			}
 			else {
 				addMessage(0, "Invalid profile %i", profileid);
@@ -629,12 +602,12 @@ void setCommand(mpcmd_t rcmd, char *arg, int32_t cid) {
 		break;
 
 	case mpc_dbinfo:
-		asyncRun(plDbInfo, cid);
+		asyncRun(_dbInfo, cid);
 		break;
 
 	case mpc_spread:
 		if ((arg) && checkPasswd(arg, cid)) {
-			asyncRun(plDbFix, cid);
+			asyncRun(_dbFix, cid);
 		}
 		break;
 

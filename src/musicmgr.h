@@ -100,7 +100,6 @@ mpplaylist_t *remFromPL(mpplaylist_t * pltitle);
 
 mptitle_t *recurse(char *curdir, mptitle_t * files);
 mptitle_t *rewindTitles(mptitle_t * base);
-mptitle_t *insertTitle(mptitle_t * base, const char *path);
 int32_t search(const mpcmd_t range, const char *pat, int32_t cid);
 mptitle_t *addNewPath(const char *path);
 bool mp3FileExists(const char *name);
@@ -131,6 +130,7 @@ void setTnum(void);
 #define countflag(x) countTitles((x), MP_NONE)
 uint32_t getPlaycount(mpcount_t range);
 uint32_t getNewPlaycount(void);
+uint32_t getFavPlaycount(uint32_t pc);
 
 void dumpState(void);
 
