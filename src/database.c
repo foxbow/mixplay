@@ -369,13 +369,21 @@ void dbUpdateTitles(void) {
 		}
 	}
 
+	/* there are titles to be added */
 	if (fsroot != NULL) {
-		/* insert the whole list */
-		fsrunner = fsroot->prev;
-		fsrunner->next = dbroot;
-		fsroot->prev = dbroot->prev;
-		fsroot->prev->next = fsroot;
-		dbroot->prev = fsrunner;
+		/* this was the first scan */
+		if (dbroot == NULL) {
+			dbroot = fsroot;
+			getConfig()->root = dbroot;
+		}
+		else {
+			/* insert the whole list */
+			fsrunner = fsroot->prev;
+			fsrunner->next = dbroot;
+			fsroot->prev = dbroot->prev;
+			fsroot->prev->next = fsroot;
+			dbroot->prev = fsrunner;
+		}
 
 		/* fill entries */
 		do {
@@ -393,13 +401,14 @@ void dbUpdateTitles(void) {
 			}
 			fsroot = fsroot->next;
 		} while (fsroot != dbroot);
+
+		if (num > 0) {
+			addMessage(0, "Added %i titles", num);
+			dbMarkDirty();
+			num = 0;
+		}
 	}
 
-	if (num > 0) {
-		addMessage(0, "Added %i titles", num);
-		dbMarkDirty();
-		num = 0;
-	}
 }
 
 /**
